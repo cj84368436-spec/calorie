@@ -1,9 +1,10 @@
-// 기록을 복원한 후 라우터를 열고 포그라운드에서 날짜와 목업 걸음을 갱신한다.
+// 기록을 복원한 후 라우터를 열고 포그라운드에서 날짜와 건강 기록을 갱신한다.
 import { useEffect, useState } from "react";
 import { ActivityIndicator, AppState, Text, View } from "react-native";
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import { restore, pollSteps, tick } from "../src/store/useDayLog";
+import { restore, pollSteps, refreshSurfaces } from "../src/store/useDayLog";
+import { refreshBilling } from "../src/billing";
 import { Button } from "../src/ui/Controls";
 import { color, styles as s } from "../src/ui/theme";
 export default function Layout() {
@@ -24,7 +25,7 @@ export default function Layout() {
       const next = new Date(now);
       next.setHours(now.getHours() < 6 ? 6 : 24, 0, 0, 0);
       boundary = setTimeout(() => {
-        tick();
+        void pollSteps();
         scheduleBoundary();
       }, next.getTime() - now.getTime());
     }
@@ -32,14 +33,15 @@ export default function Layout() {
       clearInterval(timer);
       clearTimeout(boundary);
       if (state === "active") {
-        void pollSteps();
+        void refreshBilling();
+        refreshSurfaces();
+        void pollSteps(true);
         scheduleBoundary();
         timer = setInterval(() => void pollSteps(), 60000);
       }
     }
     update(AppState.currentState ?? "active");
     const sub = AppState.addEventListener("change", (v) => {
-      if (v === "active") tick();
       update(v);
     });
     return () => {

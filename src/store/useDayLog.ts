@@ -1,9 +1,10 @@
 // 일일 활동과 설정 변경을 구독하고 로컬 스냅샷을 갱신한다.
 import { useSyncExternalStore } from "react";
 import * as Haptics from "expo-haptics";
-import { Alert, Platform } from "react-native";
+import { Alert } from "react-native";
 import {
   advance,
+  dateKey,
   emptyBook,
   updateDay,
   discardItem,
@@ -15,12 +16,34 @@ import {
 import { kcalPerMinute } from "../data/calc";
 import type { Workout } from "../data/met";
 import type { Food } from "../data/foods";
-import { healthSource as ios } from "../health/healthkit";
-import { healthSource as android } from "../health/healthconnect";
+import { reconcileYesterday } from "../health/history";
+import type { StepSnapshot } from "../health/types";
+import { readHealth } from "../health";
+import { getAccess, initBilling, subscribeBilling } from "../billing";
+import { publishWidget } from "../widgets";
+import { syncNotifications } from "../notifications/local";
+import { demoBook } from "./demo";
 import { load, save } from "./storage";
 
 let book = emptyBook();
 let ready = false;
+let realBeforeDemo: Book | undefined;
+export function refreshSurfaces() {
+  if (!ready) return;
+  // 위젯에는 실기록만 게시하고 데모 중에는 알림 예약을 중지한다.
+  const tasks = [
+    publishWidget(
+      realBeforeDemo ?? book,
+      getAccess().pro,
+      getAccess().proExpiresAt,
+    ),
+    syncNotifications(book),
+  ];
+  void Promise.allSettled(tasks).then((results) => {
+    if (__DEV__ && results.some((r) => r.status === "rejected"))
+      console.warn("위젯 또는 알림 갱신 실패");
+  });
+}
 const listeners = new Set<() => void>();
 function commit(next: Book, feedback = true) {
   if (next === book) return;
@@ -33,39 +56,149 @@ function commit(next: Book, feedback = true) {
       Haptics.NotificationFeedbackType.Success,
     ).catch(() => undefined);
   listeners.forEach((fn) => fn());
+  if (realBeforeDemo) return;
+  refreshSurfaces();
   void save(book).catch(() =>
     Alert.alert("저장 공간을 확인해 줘", "기록을 다시 저장할게.", [
       { text: "다시 저장", onPress: () => commit({ ...book }) },
     ]),
   );
 }
-export async function restore() {
-  if (ready) return;
-  const saved = await load();
+let restoring: Promise<void> | undefined;
+export function restore(): Promise<void> {
+  if (ready) return Promise.resolve();
+  restoring ??= bootstrap().finally(() => {
+    restoring = undefined;
+  });
+  return restoring;
+}
+async function bootstrap() {
+  let saved = await load();
+  void initBilling().catch(() => undefined);
+  // 이전 버전에서 저장된 디버그 플래그로 실데이터를 계속 덮어쓰지 않는다.
+  saved = { ...saved, settings: { ...saved.settings, demo: false } };
+  const now = new Date();
+  if (saved.settings.healthEnabled && saved.date < dateKey(now)) {
+    const day = saved.days[saved.date];
+    const snapshot = await readHealth(day, saved.settings.weight);
+    saved = updateDay(
+      saved,
+      { ...day, ...snapshot },
+      now.getTime(),
+      getAccess().pro,
+    );
+  }
   ready = true;
-  commit(advance(saved, new Date(), true), false);
+  commit(advance(saved, now, true, getAccess().pro), false);
+  let lastPro = getAccess().pro;
+  let lastExpiry = getAccess().proExpiresAt;
+  subscribeBilling(() => {
+    const pro = getAccess().pro;
+    if (pro !== lastPro) {
+      lastPro = pro;
+      editDay((d) => d);
+    }
+    if (lastExpiry !== getAccess().proExpiresAt || realBeforeDemo)
+      refreshSurfaces();
+    lastExpiry = getAccess().proExpiresAt;
+  });
 }
 export function eraseRecords() {
-  commit(advance(emptyBook(), new Date(), true));
+  if (realBeforeDemo) return;
+  commit(advance(emptyBook(), new Date(), true, getAccess().pro));
 }
 export function tick() {
-  if (ready) commit(advance(book, new Date()));
+  if (ready) commit(advance(book, new Date(), false, getAccess().pro));
 }
-export async function pollSteps() {
-  tick();
+function activityChanged(day: DayLog, value: StepSnapshot) {
+  return (Object.keys(value) as (keyof StepSnapshot)[]).some(
+    (key) => JSON.stringify(value[key]) !== JSON.stringify(day[key]),
+  );
+}
+export async function pollSteps(includeYesterday = false) {
+  if (!ready || realBeforeDemo) return;
+  if (!book.settings.healthEnabled) {
+    tick();
+    return;
+  }
   const day = book.days[book.date];
-  const value = await (Platform.OS === "ios" ? ios : android).readToday(day);
+  if (includeYesterday && day.date === dateKey()) {
+    const yesterday = new Date();
+    yesterday.setDate(yesterday.getDate() - 1);
+    const prior = book.days[dateKey(yesterday)];
+    if (prior) {
+      const previous = await readHealth(prior, book.settings.weight);
+      if (
+        !realBeforeDemo &&
+        book.settings.healthEnabled &&
+        book.date === day.date &&
+        book.days[prior.date] === prior &&
+        activityChanged(prior, previous)
+      ) {
+        commit(
+          reconcileYesterday(
+            book,
+            prior,
+            previous,
+            Date.now(),
+            getAccess().pro,
+          ),
+          false,
+        );
+      }
+    }
+  }
+  const active = book.days[book.date];
+  if (realBeforeDemo || !book.settings.healthEnabled) return;
+  const value = await readHealth(active, book.settings.weight);
   if (
-    book.days[book.date] === day &&
-    (value.steps !== day.steps || value.cadence !== day.cadence)
+    !realBeforeDemo &&
+    book.settings.healthEnabled &&
+    book.days[book.date] === active
   ) {
-    editDay((d) => ({ ...d, ...value }));
+    if (activityChanged(active, value))
+      commit(
+        updateDay(book, { ...active, ...value }, Date.now(), getAccess().pro),
+      );
+  }
+  const closedDate = day.date;
+  tick();
+  if (
+    book.date !== closedDate &&
+    book.settings.healthEnabled &&
+    !realBeforeDemo
+  )
+    await pollSteps();
+}
+export function setDemo(enabled: boolean) {
+  if (enabled === !!realBeforeDemo) return;
+  if (enabled) {
+    tick();
+    realBeforeDemo = book;
+    commit(demoBook(book), false);
+    refreshSurfaces();
+  } else if (realBeforeDemo) {
+    const real = realBeforeDemo;
+    realBeforeDemo = undefined;
+    const now = new Date();
+    const pro = getAccess().pro;
+    const restored = advance(real, now, false, pro);
+    commit(
+      updateDay(restored, restored.days[restored.date], now.getTime(), pro),
+      false,
+    );
+    void pollSteps();
   }
 }
 function editDay(fn: (d: DayLog) => DayLog, change: Partial<Book> = {}) {
   tick();
   const next = { ...book, ...change };
-  const updated = updateDay(next, fn(next.days[next.date]), Date.now());
+  const updated = updateDay(
+    next,
+    fn(next.days[next.date]),
+    Date.now(),
+    getAccess().pro,
+  );
   commit(updated);
 }
 export function setSettings(patch: Partial<Settings>) {
@@ -108,6 +241,7 @@ export function inject(steps: number, cadence: number) {
       steps,
       cadence,
       runningSteps,
+      blueAt: steps > d.steps && cadence >= 150 ? Date.now() : 0,
       changedAt: steps > d.steps ? Date.now() : d.changedAt,
     };
   });
@@ -142,7 +276,7 @@ export function choose(uid: string) {
 }
 export function discard(uid: string) {
   tick();
-  commit(discardItem(book, uid));
+  commit(discardItem(book, uid, getAccess().pro));
 }
 export function useDayLog() {
   return useSyncExternalStore(subscribe, () => book);

@@ -10,6 +10,7 @@ export const MET = {
 } as const;
 export type Exercise = keyof typeof MET;
 export const durations = {
+  walk: [5, 10, 15, 30],
   run: [5, 10, 15, 30],
   strength: [10, 20, 30],
   stairs: [5, 10],

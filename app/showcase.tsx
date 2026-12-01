@@ -1,7 +1,15 @@
 // 날짜별 완료 카드를 최신순으로 진열하고 버린 음식은 미완 카드로 표시한다.
 import { useState } from "react";
-import { FlatList, Image, Text, View, useWindowDimensions } from "react-native";
+import {
+  FlatList,
+  Image,
+  Pressable,
+  Text,
+  View,
+  useWindowDimensions,
+} from "react-native";
 import { router } from "expo-router";
+import { usePro } from "../src/store/usePro";
 import { foodById } from "../src/data/foods";
 import { useDayLog } from "../src/store/useDayLog";
 import { Button, Page } from "../src/ui/Controls";
@@ -9,15 +17,22 @@ import { color, size, space, styles as s } from "../src/ui/theme";
 
 export default function Showcase() {
   const book = useDayLog();
+  const { pro, receipt } = usePro();
+  function openReceipt(date: string) {
+    if (!pro && !receipt) router.push("/paywall");
+    else router.push({ pathname: "/receipt", params: { date } });
+  }
   const { width } = useWindowDimensions();
   const [monthly, setMonthly] = useState(true);
   const inPeriod = (date: string) =>
     !monthly || date.slice(0, 7) === book.date.slice(0, 7);
-  const completed = book.showcase
-    .filter((c) => inPeriod(c.date))
+  const recent = book.showcase
     .slice()
     .reverse()
     .sort((a, b) => b.date.localeCompare(a.date) || (b.at ?? 0) - (a.at ?? 0));
+  const completed = (pro ? recent : recent.slice(0, 60)).filter((c) =>
+    inPeriod(c.date),
+  );
   const unfinished = book.unfinished
     .filter((c) => inPeriod(c.date))
     .slice()
@@ -80,6 +95,18 @@ export default function Showcase() {
               ).toLocaleString()}{" "}
               kcal
             </Text>
+            {completed[0] && (
+              <Button
+                label="영수증 만들기"
+                onPress={() => openReceipt(completed[0].date)}
+              />
+            )}
+            {!pro && recent.length > 60 && (
+              <Button
+                label="진열장 전체 열기 · Pro"
+                onPress={() => router.push("/paywall")}
+              />
+            )}
             {!!frequent && (
               <Text style={s.muted}>자주 태운 음식 · {frequent}</Text>
             )}
@@ -98,7 +125,11 @@ export default function Showcase() {
         renderItem={({ item }) => {
           const food = foodById(item.foodId);
           return (
-            <View
+            <Pressable
+              disabled={!item.done}
+              accessibilityRole="button"
+              accessibilityLabel={food.name + " · " + item.date + " 영수증"}
+              onPress={() => openReceipt(item.date)}
               style={[
                 s.block,
                 {
@@ -124,7 +155,7 @@ export default function Showcase() {
                 {item.done ? (item.first ? "첫 소각" : "소각 완료") : "미완"}
               </Text>
               <Text style={s.small}>{item.date}</Text>
-            </View>
+            </Pressable>
           );
         }}
       />

@@ -1,4 +1,4 @@
-// 걸음 빈도와 마지막 활동 시각을 불꽃 상태로 변환한다.
+// 최근 센서 기록과 완료 상태를 화면의 불꽃으로 변환한다.
 export type FlameState = "idle" | "slow" | "fast" | "blue" | "done";
 export function flameState(
   percent: number,
@@ -6,9 +6,12 @@ export function flameState(
   changed: number,
   workoutAt: number,
   now: number,
+  blueAt = 0,
 ): FlameState {
+  const recent = (at: number, duration: number) =>
+    at > 0 && now >= at && now - at < duration;
   if (percent >= 100) return "done";
-  if (now - workoutAt < 1000) return "blue";
-  if (now - changed >= 180000) return "idle";
-  return cadence >= 150 ? "blue" : cadence >= 130 ? "fast" : "slow";
+  if (recent(workoutAt, 1000) || recent(blueAt, 180000)) return "blue";
+  if (!recent(changed, 180000)) return "idle";
+  return cadence >= 130 ? "fast" : "slow";
 }

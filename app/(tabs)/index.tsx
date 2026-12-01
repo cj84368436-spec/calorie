@@ -23,7 +23,8 @@ import { BurnStage } from "../../src/burn/BurnStage";
 import { remainingMinutes, remainingSteps } from "../../src/data/calc";
 import { foodById } from "../../src/data/foods";
 import { durations, labels, type Workout } from "../../src/data/met";
-import { totalKcal, type DayLog } from "../../src/data/rollover";
+import { totalKcal, quotaReached, type DayLog } from "../../src/data/rollover";
+import { usePro } from "../../src/store/usePro";
 import { flameState } from "../../src/health/cadence";
 import { choose, discard, inject, workout } from "../../src/store/useDayLog";
 import { usePlate, progress } from "../../src/store/usePlate";
@@ -41,6 +42,8 @@ const icons = {
 };
 export default function Main() {
   const { book, day, items, pending, top } = usePlate();
+  const access = usePro();
+  const limited = !access.pro && quotaReached(book);
   const { width, height } = useWindowDimensions(),
     { visible, quiet } = useStageVisible();
   const [viewportHeight, setViewportHeight] = useState(0);
@@ -89,6 +92,7 @@ export default function Main() {
     day.changedAt,
     last,
     Math.max(now, last),
+    day.blueAt,
   );
   const completion = day.completionUid;
   const [stampShown, setStampShown] = useState<string>();
@@ -248,15 +252,6 @@ export default function Main() {
           }
           style={{ gap: space.xs }}
         >
-          {showResult && (
-            <Text accessibilityLiveRegion="polite" style={s.head}>
-              오늘 {todayCards.length}번째 소각 · 총{" "}
-              {Math.round(
-                todayCards.reduce((n, c) => n + c.kcal, 0),
-              ).toLocaleString()}{" "}
-              kcal
-            </Text>
-          )}
           <View style={s.spread}>
             <Text style={s.tag}>
               {steps.toLocaleString()}보 남음 · 산책 {walk}분
@@ -303,6 +298,31 @@ export default function Main() {
             })}
           </View>
         </View>
+        {showResult && (
+          <Text accessibilityLiveRegion="polite" style={s.head}>
+            오늘 {todayCards.length}번째 소각 · 총{" "}
+            {Math.round(
+              todayCards.reduce((n, c) => n + c.kcal, 0),
+            ).toLocaleString()}{" "}
+            kcal
+          </Text>
+        )}
+        {showResult && (
+          <Button
+            label="소각 영수증"
+            onPress={() =>
+              router.push(
+                access.receipt || access.pro ? "/receipt" : "/paywall",
+              )
+            }
+          />
+        )}
+        {limited && pending.length > 0 && (
+          <Button
+            label="오늘 무료 소각 완료 · Pro로 계속"
+            onPress={() => router.push("/paywall")}
+          />
+        )}
         {dateNotice && <Text style={s.muted}>날 바뀌었다</Text>}
         {total > 0 && total <= 10 && (
           <Text style={s.muted}>이건 안 태워도 됨</Text>
@@ -327,7 +347,7 @@ export default function Main() {
       </ScrollView>
       <View style={[s.body, { paddingVertical: space.xs }]}>
         <View style={s.row}>
-          {(["run", "strength", "stairs"] as const).map((t) => (
+          {(["run", "strength", "stairs", "walk"] as const).map((t) => (
             <Button
               key={t}
               wide
@@ -348,7 +368,9 @@ export default function Main() {
             wide
             primary={!showResult}
             label={showResult ? "하나 더" : "＋ 음식 담기"}
-            onPress={() => router.push("/add")}
+            onPress={() =>
+              router.push(limited && showResult ? "/paywall" : "/add")
+            }
           />
         </View>
       </View>

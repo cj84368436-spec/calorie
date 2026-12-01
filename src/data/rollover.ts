@@ -1,4 +1,10 @@
 // 일별 접시 모델, 잔량 배분, 현지 날짜의 이월을 관리한다.
+import { flameState } from "../health/cadence";
+import { activityKcal } from "../health/activity";
+import {
+  defaultNotificationPreferences,
+  type NotificationPreferences,
+} from "../notifications/plan";
 import { stepsKcal } from "./calc";
 import type { Workout } from "./met";
 import type { StepSnapshot } from "../health/types";
@@ -27,6 +33,8 @@ export type DayLog = StepSnapshot & {
   percent: number;
 };
 export type Settings = {
+  notifications: NotificationPreferences;
+  healthEnabled?: boolean;
   weight: number;
   demo: boolean;
   reduceMotion: boolean;
@@ -43,6 +51,7 @@ export type ShowcaseCard = {
   first: boolean;
 };
 export type Book = {
+  completedUids: Record<string, string[]>;
   showcase: ShowcaseCard[];
   date: string;
   days: Record<string, DayLog>;
@@ -72,20 +81,29 @@ function newDay(date: string): DayLog {
     percent: 0,
   };
 }
+const defaultMinutes: Record<Workout, number> = {
+  walk: 10,
+  run: 5,
+  strength: 10,
+  stairs: 5,
+};
+
 export function emptyBook(date = dateKey()): Book {
   return {
     date,
     days: { [date]: newDay(date) },
     unfinished: [],
     showcase: [],
+    completedUids: {},
     settings: {
+      notifications: { ...defaultNotificationPreferences },
       weight: 65,
       demo: false,
       reduceMotion: false,
       sound: false,
       onboarded: false,
     },
-    lastMinutes: { run: 5, strength: 10, stairs: 5 },
+    lastMinutes: { ...defaultMinutes },
   };
 }
 export function priority(day: DayLog) {
@@ -102,36 +120,40 @@ export function totalKcal(day: DayLog) {
   return day.items.reduce((sum, i) => sum + (i.discarded ? 0 : i.kcal), 0);
 }
 // 이미 태운 양은 음식에 남겨 두고, 절대 활동량에서 새로 쓸 수 있는 양만 배분한다.
-export function settle(day: DayLog, weight: number): DayLog {
+export function settle(
+  day: DayLog,
+  weight: number,
+  completed?: Set<string>,
+): DayLog {
   const total = totalKcal(day);
-  const activityKcal =
-    Math.max(
-      stepsKcal(day.steps, weight, day.runningSteps),
-      stepsKcal(day.onboardingSeedSteps ?? 0, weight),
-    ) + day.workouts.reduce((sum, w) => sum + w.kcal, 0);
-  const discardedKcal = day.items.reduce(
-    (sum, i) => sum + (i.discarded ? i.burned : 0),
-    0,
-  );
-  const burnKcal = Math.max(0, activityKcal - discardedKcal);
-  let available =
-    activityKcal - day.items.reduce((sum, i) => sum + i.burned, 0);
+  const energy = activityKcal(day, weight);
+  let available = energy - day.items.reduce((sum, i) => sum + i.burned, 0);
   const order = priority(day);
   if (available < 0) order.reverse();
   const burns = new Map<string, number>();
   for (const i of order) {
+    if (available > 0 && completed?.size && !completed.has(i.uid)) continue;
     const change = Math.max(-i.burned, Math.min(i.kcal - i.burned, available));
     burns.set(i.uid, i.burned + change);
     available -= change;
+    if (i.burned + change >= i.kcal) completed?.add(i.uid);
   }
+  const items = day.items.map((i) => ({
+    ...i,
+    burned: burns.get(i.uid) ?? i.burned,
+  }));
+  const discarded = items.reduce(
+    (sum, i) => sum + (i.discarded ? i.burned : 0),
+    0,
+  );
+  const burnKcal = completed?.size
+    ? items.reduce((sum, i) => sum + (i.discarded ? 0 : i.burned), 0)
+    : Math.max(0, energy - discarded);
   return {
     ...day,
+    items,
     burnKcal,
     percent: total > 0 ? Math.min(100, (100 * burnKcal) / total) : 0,
-    items: day.items.map((i) => ({
-      ...i,
-      burned: burns.get(i.uid) ?? i.burned,
-    })),
   };
 }
 export function seedOnboarding(
@@ -179,8 +201,14 @@ function collect(
       first: !foods.has(item.foodId),
       blue:
         at !== null &&
-        ((day.cadence >= 150 && at - day.changedAt < 180000) ||
-          day.workouts.some((w) => at >= w.at && at - w.at < 1000)),
+        flameState(
+          0,
+          day.cadence,
+          day.changedAt,
+          Math.max(0, ...day.workouts.map((w) => w.at)),
+          at,
+          day.blueAt,
+        ) === "blue",
     });
     ids.add(item.uid);
     foods.add(item.foodId);
@@ -188,9 +216,19 @@ function collect(
   return additions.length ? [...cards, ...additions] : cards;
 }
 
+export function quotaReached(book: Book, date = book.date) {
+  return (book.completedUids[date]?.length ?? 0) > 0;
+}
+
 // 활동량 배분과 카드 적립을 같은 스냅샷에 반영한다.
-export function updateDay(book: Book, input: DayLog, at: number): Book {
-  const day = settle(input, book.settings.weight);
+export function updateDay(
+  book: Book,
+  input: DayLog,
+  at: number,
+  pro = false,
+): Book {
+  const completed = new Set(book.completedUids[input.date]);
+  const day = settle(input, book.settings.weight, pro ? undefined : completed);
   const previouslyDone = new Set(
     book.days[day.date]?.items
       .filter((i) => i.burned >= i.kcal)
@@ -200,17 +238,24 @@ export function updateDay(book: Book, input: DayLog, at: number): Book {
     (i) => i.burned >= i.kcal && !previouslyDone.has(i.uid),
   );
   const latest = finished.at(-1);
+  for (const item of finished) completed.add(item.uid);
+  const previousEffect = day.items.find(
+    (i) => i.uid === input.completionUid && !i.discarded && i.burned >= i.kcal,
+  );
   day.completionUid =
-    day.percent >= 100 ? (latest?.uid ?? input.completionUid) : undefined;
+    day.percent >= 100 || (!pro && completed.size > 0)
+      ? (latest?.uid ?? previousEffect?.uid)
+      : undefined;
   return {
     ...book,
+    completedUids: { ...book.completedUids, [day.date]: [...completed] },
     date: day.date,
     days: { ...book.days, [day.date]: day },
     showcase: collect(book.showcase, finished, day, at),
   };
 }
 
-export function discardItem(book: Book, uid: string): Book {
+export function discardItem(book: Book, uid: string, pro = false): Book {
   const day = book.days[book.date];
   const item = day.items.find(
     (i) => i.uid === uid && !i.discarded && i.days >= 3 && i.burned < i.kcal,
@@ -223,6 +268,7 @@ export function discardItem(book: Book, uid: string): Book {
       items: day.items.map((i) => (i === item ? { ...i, discarded: true } : i)),
     },
     book.settings.weight,
+    pro ? undefined : new Set(book.completedUids[day.date]),
   );
   return {
     ...book,
@@ -237,6 +283,30 @@ export function discardItem(book: Book, uid: string): Book {
 
 // v1 기록에는 완료 시각이 없어 일자와 음식별 소각량으로 과거 카드를 복원한다.
 export function restoreBook(saved: Book): Book {
+  const completedUids = saved.completedUids ?? {};
+  if (!saved.completedUids) {
+    const record = (date: string, uid: string) => {
+      const ids = (completedUids[date] ??= []);
+      if (!ids.includes(uid)) ids.push(uid);
+    };
+    for (const card of saved.showcase ?? []) record(card.date, card.id);
+    for (const day of Object.values(saved.days))
+      for (const item of day.items)
+        if (!item.discarded && item.burned >= item.kcal)
+          record(day.date, item.uid);
+  }
+  saved = {
+    ...saved,
+    completedUids,
+    lastMinutes: { ...defaultMinutes, ...saved.lastMinutes },
+    settings: {
+      ...saved.settings,
+      notifications: {
+        ...defaultNotificationPreferences,
+        ...saved.settings.notifications,
+      },
+    },
+  };
   const unfinished = uniqueUnfinished(saved.unfinished);
   if (Array.isArray(saved.showcase)) return { ...saved, unfinished };
   const excluded = new Set(unfinished.map((i) => i.uid));
@@ -268,7 +338,12 @@ export function restoreBook(saved: Book): Book {
   }
   return { ...saved, days, showcase, unfinished };
 }
-export function advance(book: Book, now: Date, firstOpen = false): Book {
+export function advance(
+  book: Book,
+  now: Date,
+  firstOpen = false,
+  pro = false,
+): Book {
   const date = dateKey(now);
   let day = book.days[date] ?? newDay(date);
   const due = !day.carried && (firstOpen || now.getHours() >= 6);
@@ -309,5 +384,5 @@ export function advance(book: Book, now: Date, firstOpen = false): Book {
       items: [...previous.slice(0, 3), ...day.items],
     };
   }
-  return updateDay({ ...book, unfinished, showcase }, day, now.getTime());
+  return updateDay({ ...book, unfinished, showcase }, day, now.getTime(), pro);
 }

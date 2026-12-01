@@ -3,12 +3,16 @@ import { useState } from "react";
 import { ScrollView, Text, View } from "react-native";
 import { router } from "expo-router";
 import { foods, type Food } from "../src/data/foods";
-import { addFood } from "../src/store/useDayLog";
+import { usePro } from "../src/store/usePro";
+import { quotaReached } from "../src/data/rollover";
+import { addFood, useDayLog } from "../src/store/useDayLog";
 import { Button, Page, Sheet } from "../src/ui/Controls";
 import { FoodGrid } from "../src/ui/FoodGrid";
 import { space, styles as s } from "../src/ui/theme";
 const categories = ["전체", ...new Set(foods.map((f) => f.cat))];
 export default function Add() {
+  const book = useDayLog();
+  const limited = !usePro().pro && quotaReached(book);
   const [category, select] = useState("전체"),
     [food, pick] = useState<Food>(),
     [qty, amount] = useState(1);
@@ -70,7 +74,10 @@ export default function Add() {
             </View>
             <Button
               primary
-              label={Math.round(qty * food.kcal) + " kcal 담기"}
+              label={
+                Math.round(qty * food.kcal) +
+                (limited ? " kcal 대기 목록에 담기" : " kcal 담기")
+              }
               onPress={() => {
                 addFood(food, qty);
                 pick(undefined);

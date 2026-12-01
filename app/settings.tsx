@@ -6,8 +6,14 @@ import {
   useDayLog,
   inject,
   setSettings,
+  setDemo,
+  pollSteps,
   eraseRecords,
 } from "../src/store/useDayLog";
+import { setBillingMock } from "../src/billing";
+import { usePro } from "../src/store/usePro";
+import { requestHealthPermission } from "../src/health";
+import { NotificationSettings } from "../src/ui/NotificationSettings";
 import { Button, Page } from "../src/ui/Controls";
 import { color, space, styles as s } from "../src/ui/theme";
 function Toggle({
@@ -32,6 +38,26 @@ function Toggle({
   );
 }
 export default function Settings() {
+  const billing = usePro();
+  const [healthMessage, setHealthMessage] = useState("");
+  const [requesting, setRequesting] = useState(false);
+  async function connectHealth() {
+    if (requesting) return;
+    setRequesting(true);
+    try {
+      const status = await requestHealthPermission();
+      const enabled = status === "ready" || status === "unknown";
+      setSettings({ healthEnabled: enabled });
+      setHealthMessage(
+        enabled ? "" : "건강 기록을 읽을 수 없어. 수동 입력을 사용할 수 있어.",
+      );
+      if (enabled) await pollSteps();
+    } catch {
+      setHealthMessage("건강 기록에 연결하지 못했어. 잠시 후 다시 시도해 줘.");
+    } finally {
+      setRequesting(false);
+    }
+  }
   const book = useDayLog(),
     prefs = book.settings,
     day = book.days[book.date];
@@ -57,6 +83,62 @@ export default function Settings() {
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={[s.body, { paddingVertical: space.md }]}
       >
+        {!prefs.demo && (
+          <>
+            <View style={s.block}>
+              <Text style={s.head}>건강 데이터</Text>
+              <Text style={s.muted}>
+                {healthMessage ||
+                  (prefs.healthEnabled
+                    ? day.healthMinutes?.length || day.healthWorkouts?.length
+                      ? "걸음·오른 층수·운동 기록 연동 중"
+                      : "읽을 수 있는 건강 기록이 아직 없어."
+                    : "수동 입력 중")}
+              </Text>
+              <Button
+                label={
+                  requesting
+                    ? "확인 중"
+                    : prefs.healthEnabled
+                      ? "권한 다시 확인"
+                      : "건강 기록 연결"
+                }
+                onPress={() => void connectHealth()}
+              />
+              {prefs.healthEnabled && (
+                <Button
+                  label="연동 끄기"
+                  onPress={() => {
+                    setSettings({ healthEnabled: false });
+                    setHealthMessage("");
+                  }}
+                />
+              )}
+            </View>
+            <NotificationSettings />
+            <View style={s.block}>
+              <Button
+                label={
+                  billing.pro
+                    ? "Pro 구독 및 구매 관리"
+                    : "Pro 혜택 및 구매 복원"
+                }
+                onPress={() => router.push("/paywall")}
+              />
+              {__DEV__ && (
+                <Toggle
+                  label="결제 목업"
+                  value={billing.mode === "mock"}
+                  set={(enabled) => {
+                    void setBillingMock(enabled).catch(() =>
+                      Alert.alert("결제 모드를 전환하지 못했어"),
+                    );
+                  }}
+                />
+              )}
+            </View>
+          </>
+        )}
         <View style={s.block}>
           <Text style={s.head}>체중</Text>
           <Text style={s.muted}>운동 환산 기준 · 현재 {prefs.weight} kg</Text>
@@ -92,10 +174,16 @@ export default function Settings() {
           <Toggle
             label="데모 모드"
             value={prefs.demo}
-            set={(v) => setSettings({ demo: v })}
+            set={(v) => {
+              setDemo(v);
+              count(String(Math.max(day.steps, day.onboardingSeedSteps ?? 0)));
+            }}
           />
           {prefs.demo && (
             <>
+              <Text style={s.muted}>
+                데모를 끄면 원래 접시와 걸음으로 돌아가.
+              </Text>
               <Text style={s.muted}>
                 오늘 누적 걸음 · 현재 {day.steps.toLocaleString()}보
               </Text>
@@ -126,26 +214,28 @@ export default function Settings() {
             </>
           )}
         </View>
-        <Button
-          label="내 기록 지우기"
-          onPress={() =>
-            Alert.alert(
-              "내 기록을 지울까?",
-              "이 기기의 접시와 운동 기록, 설정을 모두 지워.",
-              [
-                { text: "취소", style: "cancel" },
-                {
-                  text: "지우기",
-                  style: "destructive",
-                  onPress: () => {
-                    eraseRecords();
-                    router.replace("/onboarding");
+        {!prefs.demo && (
+          <Button
+            label="내 기록 지우기"
+            onPress={() =>
+              Alert.alert(
+                "내 기록을 지울까?",
+                "이 기기의 접시와 운동 기록, 설정을 모두 지워.",
+                [
+                  { text: "취소", style: "cancel" },
+                  {
+                    text: "지우기",
+                    style: "destructive",
+                    onPress: () => {
+                      eraseRecords();
+                      router.replace("/onboarding");
+                    },
                   },
-                },
-              ],
-            )
-          }
-        />
+                ],
+              )
+            }
+          />
+        )}
       </ScrollView>
     </Page>
   );

@@ -7,10 +7,18 @@
     "orientation": "portrait",
     "userInterfaceStyle": "light",
     "ios": {
-      "bundleIdentifier": "app.calorie.plate"
+      "bundleIdentifier": "app.calorie.plate",
+      "entitlements": {
+        "com.apple.security.application-groups": ["group.app.calorie.plate"]
+      }
     },
     "android": {
-      "package": "app.calorie.plate"
+      "package": "app.calorie.plate",
+      "permissions": [
+        "android.permission.health.READ_STEPS",
+        "android.permission.health.READ_FLOORS_CLIMBED",
+        "android.permission.health.READ_EXERCISE"
+      ]
     },
     "plugins": [
       "expo-router",
@@ -23,7 +31,42 @@
           "recordAudioAndroid": false,
           "enableBackgroundPlayback": false
         }
-      ]
+      ],
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "minSdkVersion": 26
+          }
+        }
+      ],
+      "react-native-health-connect",
+      [
+        "@kingstinct/react-native-healthkit",
+        {
+          "NSHealthShareUsageDescription": "오늘 걸음, 오른 층수, 운동 기록을 읽어 소각량을 계산합니다.",
+          "NSHealthUpdateUsageDescription": false,
+          "background": false
+        }
+      ],
+      "expo-notifications",
+      [
+        "expo-media-library",
+        {
+          "photosPermission": false,
+          "savePhotosPermission": "소각 영수증을 사진에 저장할 수 있도록 허용해 주세요.",
+          "granularPermissions": []
+        }
+      ],
+      [
+        "react-native-share",
+        {
+          "ios": ["instagram-stories"],
+          "android": ["com.instagram.android"]
+        }
+      ],
+      "@bacons/apple-targets",
+      "./plugins/withPlateAndroidWidgets"
     ],
     "platforms": ["ios", "android"]
   }

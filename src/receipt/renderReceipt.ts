@@ -1,0 +1,170 @@
+// 선택한 테마와 한글 글꼴로 1080×1920 영수증 PNG를 그린다.
+import {
+  ImageFormat,
+  PaintStyle,
+  Skia,
+  type SkTypeface,
+} from "@shopify/react-native-skia";
+import { foodById } from "../data/foods";
+import { color as palette } from "../ui/theme";
+import type { ReceiptData } from "./receiptData";
+
+export const receiptWidth = 1080;
+export const receiptHeight = 1920;
+const left = 148;
+const right = receiptWidth - left;
+const number = (value: number) => Math.round(value).toLocaleString("ko-KR");
+
+export function renderReceipt(
+  receipt: ReceiptData,
+  typeface: SkTypeface,
+  theme: "paper" | "blue" = "paper",
+) {
+  const color =
+    theme === "paper"
+      ? palette
+      : {
+          ...palette,
+          paper: palette.whiteCore,
+          dark: "#193752",
+          accent: "#145494",
+          success: "#145494",
+        };
+  const surface = Skia.Surface.MakeOffscreen(receiptWidth, receiptHeight);
+  if (!surface) throw new Error("Receipt surface unavailable");
+  const canvas = surface.getCanvas();
+  const paint = Skia.Paint();
+  paint.setAntiAlias(true);
+
+  function fill(hex: string) {
+    paint.setColor(Skia.Color(hex));
+  }
+
+  function text(
+    value: string,
+    x: number,
+    y: number,
+    size: number,
+    {
+      align = "left",
+      ink = color.ink,
+      maxWidth = Number.POSITIVE_INFINITY,
+    }: {
+      align?: "left" | "right" | "center";
+      ink?: string;
+      maxWidth?: number;
+    } = {},
+  ) {
+    const font = Skia.Font(typeface, size);
+    let advance = font
+      .getGlyphWidths(font.getGlyphIDs(value))
+      .reduce((sum, width) => sum + width, 0);
+    if (advance > maxWidth) {
+      font.setSize((size * maxWidth) / advance);
+      advance = maxWidth;
+    }
+    fill(ink);
+    canvas.drawText(
+      value,
+      x - (align === "right" ? advance : align === "center" ? advance / 2 : 0),
+      y,
+      paint,
+      font,
+    );
+  }
+
+  function rule(y: number) {
+    fill(color.rim);
+    for (let x = left; x <= right - 14; x += 26) {
+      canvas.drawRect(Skia.XYWHRect(x, y, 14, 2), paint);
+    }
+  }
+
+  canvas.clear(Skia.Color(color.dark));
+  fill(color.paper);
+  canvas.drawRect(Skia.XYWHRect(92, 156, 896, 1608), paint);
+  const edge = Skia.PathBuilder.Make();
+  for (let x = 92; x < 988; x += 32) {
+    edge
+      .moveTo(x, 156)
+      .lineTo(x + 16, 138)
+      .lineTo(x + 32, 156)
+      .close();
+    edge
+      .moveTo(x, 1764)
+      .lineTo(x + 16, 1782)
+      .lineTo(x + 32, 1764)
+      .close();
+  }
+  canvas.drawPath(edge.detach(), paint);
+
+  const center = receiptWidth / 2;
+  text("칼로리", center, 261, 38, { align: "center", ink: color.accent });
+  text("소각 영수증", center, 364, 82, { align: "center" });
+  text(receipt.date, center, 437, 37, { align: "center", ink: color.muted });
+  rule(496);
+
+  text("소각 완료 음식", left, 565, 38);
+  text("kcal", right, 565, 34, { align: "right", ink: color.muted });
+  rule(596);
+
+  const compact = receipt.foods.length > 9;
+  const rowCount = compact
+    ? Math.ceil(receipt.foods.length / 2)
+    : receipt.foods.length;
+  const rowHeight = compact ? Math.min(53, 530 / rowCount) : 60;
+  const rowFontSize = compact ? Math.min(30, rowHeight * 0.92) : 36;
+  receipt.foods.forEach((entry, index) => {
+    const secondColumn = index >= rowCount;
+    const y = 646 + (index % rowCount) * rowHeight;
+    const start = secondColumn ? center + 20 : left;
+    const end = compact && !secondColumn ? center - 20 : right;
+    const label =
+      foodById(entry.foodId).name + (entry.qty !== 1 ? ` x${entry.qty}` : "");
+    text(label, start, y, rowFontSize, { maxWidth: (end - start) * 0.73 });
+    text(number(entry.kcal), end, y, rowFontSize, {
+      align: "right",
+      maxWidth: (end - start) * 0.25,
+    });
+  });
+
+  rule(1195);
+  text("완료 음식 합계", left, 1287, 43);
+  text(`${number(receipt.total)} kcal`, right, 1289, 56, {
+    align: "right",
+    ink: color.accent,
+  });
+  rule(1327);
+  text("하루 소각률", left, 1397, 35, { ink: color.muted });
+  text(
+    `${receipt.percent >= 100 ? 100 : Math.floor(receipt.percent)}%`,
+    right,
+    1397,
+    38,
+    { align: "right" },
+  );
+  text("걸음 수", left, 1462, 35, { ink: color.muted });
+  text(`${number(receipt.steps)} 걸음`, right, 1462, 38, { align: "right" });
+
+  canvas.save();
+  canvas.translate(center, 1604);
+  canvas.rotate(-7, 0, 0);
+  fill(color.success);
+  paint.setStyle(PaintStyle.Stroke);
+  paint.setStrokeWidth(5);
+  canvas.drawRRect(
+    Skia.RRectXY(Skia.XYWHRect(-239, -53, 478, 108), 15, 15),
+    paint,
+  );
+  paint.setStyle(PaintStyle.Fill);
+  text(receipt.percent >= 100 ? "소각 완료" : "음식 소각 완료", 0, 22, 60, {
+    align: "center",
+    ink: color.success,
+  });
+  canvas.restore();
+
+  surface.flush();
+  const data = surface.makeImageSnapshot().encodeToBase64(ImageFormat.PNG);
+  if (!data) throw new Error("Receipt PNG unavailable");
+  return data;
+}
