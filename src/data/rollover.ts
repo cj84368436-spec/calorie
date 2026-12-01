@@ -1,5 +1,5 @@
 // 일별 접시 모델, 잔량 배분, 현지 날짜의 이월을 관리한다.
-import { summary } from "./calc";
+import { stepsKcal } from "./calc";
 import type { Workout } from "./met";
 import type { StepSnapshot } from "../health/types";
 
@@ -19,6 +19,7 @@ export type DayLog = StepSnapshot & {
   date: string;
   items: Item[];
   workouts: Session[];
+  completionUid?: string;
   selected?: string;
   carried: boolean;
   burnKcal: number;
@@ -31,7 +32,17 @@ export type Settings = {
   sound: boolean;
   onboarded: boolean;
 };
+export type ShowcaseCard = {
+  id: string;
+  foodId: string;
+  date: string;
+  kcal: number;
+  at: number | null;
+  blue: boolean;
+  first: boolean;
+};
 export type Book = {
+  showcase: ShowcaseCard[];
   date: string;
   days: Record<string, DayLog>;
   settings: Settings;
@@ -65,6 +76,7 @@ export function emptyBook(date = dateKey()): Book {
     date,
     days: { [date]: newDay(date) },
     unfinished: [],
+    showcase: [],
     settings: {
       weight: 65,
       demo: false,
@@ -86,22 +98,21 @@ export function priority(day: DayLog) {
     );
 }
 export function totalKcal(day: DayLog) {
-  return day.items.reduce(
-    (sum, i) => sum + (i.discarded ? i.burned : i.kcal),
-    0,
-  );
+  return day.items.reduce((sum, i) => sum + (i.discarded ? 0 : i.kcal), 0);
 }
 // 이미 태운 양은 음식에 남겨 두고, 절대 활동량에서 새로 쓸 수 있는 양만 배분한다.
 export function settle(day: DayLog, weight: number): DayLog {
-  const result = summary(
-    totalKcal(day),
-    day.steps,
-    day.workouts.reduce((n, w) => n + w.kcal, 0),
-    weight,
-    day.runningSteps,
+  const total = totalKcal(day);
+  const activityKcal =
+    stepsKcal(day.steps, weight, day.runningSteps) +
+    day.workouts.reduce((sum, w) => sum + w.kcal, 0);
+  const discardedKcal = day.items.reduce(
+    (sum, i) => sum + (i.discarded ? i.burned : 0),
+    0,
   );
+  const burnKcal = Math.max(0, activityKcal - discardedKcal);
   let available =
-    result.burnKcal - day.items.reduce((sum, i) => sum + i.burned, 0);
+    activityKcal - day.items.reduce((sum, i) => sum + i.burned, 0);
   const order = priority(day);
   if (available < 0) order.reverse();
   const burns = new Map<string, number>();
@@ -112,13 +123,140 @@ export function settle(day: DayLog, weight: number): DayLog {
   }
   return {
     ...day,
-    burnKcal: result.burnKcal,
-    percent: result.percent,
+    burnKcal,
+    percent: total > 0 ? Math.min(100, (100 * burnKcal) / total) : 0,
     items: day.items.map((i) => ({
       ...i,
       burned: burns.get(i.uid) ?? i.burned,
     })),
   };
+}
+export function seedOnboarding(
+  day: DayLog,
+  kcal: number,
+  weight: number,
+  at: number,
+): DayLog {
+  const missing = Math.max(0, kcal * 0.4 - day.burnKcal);
+  const extra = Math.round(missing / stepsKcal(1, weight));
+  return extra
+    ? { ...day, steps: day.steps + extra, changedAt: at, cadence: 100 }
+    : day;
+}
+
+function uniqueUnfinished(rows: Book["unfinished"]) {
+  return [...new Map(rows.map((row) => [row.uid, row])).values()];
+}
+
+function collect(
+  cards: ShowcaseCard[],
+  items: Item[],
+  day: DayLog,
+  at: number | null,
+) {
+  if (!items.length) return cards;
+  const ids = new Set(cards.map((card) => card.id));
+  const foods = new Set(cards.map((card) => card.foodId));
+  const additions: ShowcaseCard[] = [];
+  for (const item of items) {
+    if (ids.has(item.uid)) continue;
+    additions.push({
+      id: item.uid,
+      foodId: item.foodId,
+      kcal: item.original,
+      date: day.date,
+      at,
+      first: !foods.has(item.foodId),
+      blue:
+        at !== null &&
+        ((day.cadence >= 150 && at - day.changedAt < 180000) ||
+          day.workouts.some((w) => at >= w.at && at - w.at < 1000)),
+    });
+    ids.add(item.uid);
+    foods.add(item.foodId);
+  }
+  return additions.length ? [...cards, ...additions] : cards;
+}
+
+// 활동량 배분과 카드 적립을 같은 스냅샷에 반영한다.
+export function updateDay(book: Book, input: DayLog, at: number): Book {
+  const day = settle(input, book.settings.weight);
+  const previouslyDone = new Set(
+    book.days[day.date]?.items
+      .filter((i) => i.burned >= i.kcal)
+      .map((i) => i.uid),
+  );
+  const finished = priority(day).filter(
+    (i) => i.burned >= i.kcal && !previouslyDone.has(i.uid),
+  );
+  const latest = finished.at(-1);
+  day.completionUid =
+    day.percent >= 100 ? (latest?.uid ?? input.completionUid) : undefined;
+  return {
+    ...book,
+    date: day.date,
+    days: { ...book.days, [day.date]: day },
+    showcase: collect(book.showcase, finished, day, at),
+  };
+}
+
+export function discardItem(book: Book, uid: string): Book {
+  const day = book.days[book.date];
+  const item = day.items.find(
+    (i) => i.uid === uid && !i.discarded && i.days >= 3 && i.burned < i.kcal,
+  );
+  if (!item) return book;
+  const next = settle(
+    {
+      ...day,
+      completionUid: undefined,
+      items: day.items.map((i) => (i === item ? { ...i, discarded: true } : i)),
+    },
+    book.settings.weight,
+  );
+  return {
+    ...book,
+    days: { ...book.days, [day.date]: next },
+    showcase: book.showcase.filter((c) => c.id !== uid),
+    unfinished: uniqueUnfinished([
+      ...book.unfinished,
+      { uid, foodId: item.foodId, date: day.date },
+    ]),
+  };
+}
+
+// v1 기록에는 완료 시각이 없어 일자와 음식별 소각량으로 과거 카드를 복원한다.
+export function restoreBook(saved: Book): Book {
+  const unfinished = uniqueUnfinished(saved.unfinished);
+  if (Array.isArray(saved.showcase)) return { ...saved, unfinished };
+  const excluded = new Set(unfinished.map((i) => i.uid));
+  let showcase: ShowcaseCard[] = [];
+  const days = { ...saved.days };
+  for (const key of Object.keys(days).sort()) {
+    const day = days[key];
+    const visible = priority(day);
+    const completed = visible.filter(
+      (i) => i.burned >= i.kcal && !excluded.has(i.uid),
+    );
+    showcase = collect(showcase, completed, day, null);
+    const excludedKcal = day.items.reduce(
+      (n, i) => n + (i.discarded ? i.burned : 0),
+      0,
+    );
+    const burnKcal = Math.max(0, day.burnKcal - excludedKcal);
+    const total = totalKcal(day);
+    const percent = total ? Math.min(100, (100 * burnKcal) / total) : 0;
+    days[key] = {
+      ...day,
+      burnKcal,
+      percent,
+      completionUid:
+        percent === 100 && !day.items.some((i) => i.discarded)
+          ? completed.at(-1)?.uid
+          : undefined,
+    };
+  }
+  return { ...saved, days, showcase, unfinished };
 }
 export function advance(book: Book, now: Date, firstOpen = false): Book {
   const date = dateKey(now);
@@ -126,6 +264,7 @@ export function advance(book: Book, now: Date, firstOpen = false): Book {
   const due = !day.carried && (firstOpen || now.getHours() >= 6);
   if (date === book.date && !due) return book;
   let unfinished = book.unfinished;
+  let showcase = book.showcase;
   if (due) {
     // 새벽에 만들어진 빈 날짜도 건너뛰어 처리 대기 중인 잔량을 찾는다.
     const previous: Item[] = [];
@@ -146,14 +285,19 @@ export function advance(book: Book, now: Date, firstOpen = false): Book {
       if (past.carried) break;
     }
     previous.sort((a, b) => b.addedAt - a.addedAt);
-    unfinished = [
+    const overflow = previous.slice(3);
+    const discardedIds = new Set(overflow.map((i) => i.uid));
+    if (overflow.length)
+      showcase = showcase.filter((card) => !discardedIds.has(card.id));
+    unfinished = uniqueUnfinished([
       ...unfinished,
-      ...previous.slice(3).map((i) => ({ uid: i.uid, foodId: i.foodId, date })),
-    ];
-    day = settle(
-      { ...day, carried: true, items: [...previous.slice(0, 3), ...day.items] },
-      book.settings.weight,
-    );
+      ...overflow.map((i) => ({ uid: i.uid, foodId: i.foodId, date })),
+    ]);
+    day = {
+      ...day,
+      carried: true,
+      items: [...previous.slice(0, 3), ...day.items],
+    };
   }
-  return { ...book, date, unfinished, days: { ...book.days, [date]: day } };
+  return updateDay({ ...book, unfinished, showcase }, day, now.getTime());
 }

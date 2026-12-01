@@ -322,6 +322,14 @@ export const foods = [
   },
 ];
 export type Food = (typeof foods)[number];
+const unknownFood: Food = {
+  ...foods[0],
+  id: "unknown",
+  name: "알 수 없는 음식",
+  unit: "1개",
+  cat: "기타",
+  kcal: 0,
+};
 export function foodById(id: string) {
-  return foods.find((food) => food.id === id)!;
+  return foods.find((food) => food.id === id) ?? unknownFood;
 }

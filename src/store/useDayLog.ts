@@ -1,10 +1,13 @@
 // 일일 활동과 설정 변경을 구독하고 로컬 스냅샷을 갱신한다.
 import { useSyncExternalStore } from "react";
+import * as Haptics from "expo-haptics";
 import { Alert, Platform } from "react-native";
 import {
   advance,
   emptyBook,
-  settle,
+  updateDay,
+  discardItem,
+  seedOnboarding,
   type Book,
   type DayLog,
   type Settings,
@@ -19,9 +22,16 @@ import { load, save } from "./storage";
 let book = emptyBook();
 let ready = false;
 const listeners = new Set<() => void>();
-function commit(next: Book) {
+function commit(next: Book, feedback = true) {
   if (next === book) return;
+  const completed = next.days[next.date].completionUid;
+  const shouldVibrate =
+    feedback && completed && completed !== book.days[next.date]?.completionUid;
   book = next;
+  if (shouldVibrate)
+    void Haptics.notificationAsync(
+      Haptics.NotificationFeedbackType.Success,
+    ).catch(() => undefined);
   listeners.forEach((fn) => fn());
   void save(book).catch(() =>
     Alert.alert("저장 공간을 확인해 줘", "기록을 다시 저장할게.", [
@@ -33,7 +43,7 @@ export async function restore() {
   if (ready) return;
   const saved = await load();
   ready = true;
-  commit(advance(saved, new Date(), true));
+  commit(advance(saved, new Date(), true), false);
 }
 export function eraseRecords() {
   commit(advance(emptyBook(), new Date(), true));
@@ -55,22 +65,20 @@ export async function pollSteps() {
 function editDay(fn: (d: DayLog) => DayLog, change: Partial<Book> = {}) {
   tick();
   const next = { ...book, ...change };
-  commit({
-    ...next,
-    days: {
-      ...next.days,
-      [next.date]: settle(fn(next.days[next.date]), next.settings.weight),
-    },
-  });
+  const updated = updateDay(next, fn(next.days[next.date]), Date.now());
+  commit(updated);
 }
 export function setSettings(patch: Partial<Settings>) {
   editDay((d) => d, { settings: { ...book.settings, ...patch } });
 }
 export function addFood(food: Food, qty: number, onboarding = false) {
+  if (onboarding && book.settings.onboarded) return;
   const at = Date.now();
   editDay(
     (d) => ({
-      ...d,
+      ...(onboarding
+        ? seedOnboarding(d, food.kcal * qty, book.settings.weight, at)
+        : d),
       items: [
         ...d.items,
         {
@@ -134,24 +142,7 @@ export function choose(uid: string) {
 }
 export function discard(uid: string) {
   tick();
-  const item = book.days[book.date].items.find(
-    (i) => i.uid === uid && i.days >= 3 && !i.discarded,
-  );
-  if (item)
-    editDay(
-      (d) => ({
-        ...d,
-        items: d.items.map((i) =>
-          i.uid === uid ? { ...i, discarded: true } : i,
-        ),
-      }),
-      {
-        unfinished: [
-          ...book.unfinished,
-          { uid, foodId: item.foodId, date: book.date },
-        ],
-      },
-    );
+  commit(discardItem(book, uid));
 }
 export function useDayLog() {
   return useSyncExternalStore(subscribe, () => book);

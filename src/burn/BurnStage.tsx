@@ -137,9 +137,12 @@ export function BurnStage({
     return () => clearTimeout(stop);
   }, [done, food, reduced, ticker, elapsed]);
   const ratio = img ? img.width() / img.height() : 1;
-  const fw = Math.min(w * 0.65, h * 0.54 * ratio),
+  const fw = Math.min(
+      w * size.foodWidthRatio,
+      h * size.foodHeightRatio * ratio,
+    ),
     fh = fw / ratio;
-  const bottom = h * 0.72,
+  const bottom = Math.min(h * 0.86, h * 0.53 + fh / 2),
     x = (w - fw) / 2,
     y = bottom - fh;
   const uniforms = useDerivedValue(() => ({ bottom, h: fh, p: p.value }));
@@ -235,41 +238,40 @@ export function BurnStage({
               h={h * 0.44}
             />
           ))}
-        {img && (
-          <Group
-            origin={vec(w / 2, bottom)}
-            transform={transform}
-            opacity={foodAlpha}
-          >
-            <Rect x={x} y={y} width={fw} height={fh}>
-              <Shader source={mask} uniforms={uniforms}>
-                <ImageShader
-                  image={img}
-                  rect={{ x, y, width: fw, height: fh }}
-                  fit="fill"
-                  tx="clamp"
-                  ty="clamp"
-                />
-              </Shader>
-            </Rect>
-          </Group>
-        )}
-        {food &&
-          (["idle", "slow", "fast", "blue"] as const).map((kind) => (
-            <VisibleFlame
-              key={kind}
-              kind={kind}
-              state={state}
-              p={p}
-              clock={clock}
-              bottom={bottom}
-              h={fh}
-              cx={w / 2}
-              w={fw}
-              canvasW={w}
-              canvasH={h}
-            />
-          ))}
+        <Group origin={vec(w / 2, bottom)} transform={transform}>
+          {img && (
+            <Group opacity={foodAlpha}>
+              <Rect x={x} y={y} width={fw} height={fh}>
+                <Shader source={mask} uniforms={uniforms}>
+                  <ImageShader
+                    image={img}
+                    rect={{ x, y, width: fw, height: fh }}
+                    fit="fill"
+                    tx="clamp"
+                    ty="clamp"
+                  />
+                </Shader>
+              </Rect>
+            </Group>
+          )}
+          {img &&
+            food &&
+            (["idle", "slow", "fast", "blue"] as const).map((kind) => (
+              <VisibleFlame
+                key={kind}
+                kind={kind}
+                state={state}
+                p={p}
+                clock={clock}
+                bottom={bottom}
+                h={fh}
+                cx={w / 2}
+                w={fw}
+                canvasW={w}
+                canvasH={h}
+              />
+            ))}
+        </Group>
         {done && !reduced && (
           <Particles
             elapsed={elapsed}

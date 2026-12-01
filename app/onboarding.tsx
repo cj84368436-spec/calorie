@@ -35,14 +35,20 @@ export default function Onboarding() {
     <Page>
       <View style={s.bar}>
         <Text style={s.head}>칼로리</Text>
-        <Button label="나중에 하기" onPress={finish} />
+        <Button
+          label="나중에 하기"
+          onPress={() => {
+            setSettings({ onboarded: true });
+            router.replace("/");
+          }}
+        />
       </View>
       <View style={[s.body, { paddingVertical: space.lg }]}>
         <Text style={s.title}>
           {food ? "오늘의 첫 소각" : "오늘 뭐 먹었어?"}
         </Text>
         <Text style={s.muted}>
-          {food ? "미리 보는 소각 · 40% 시연" : "먹은 거 하나 골라봐."}
+          {food ? "시연 걸음이 오늘 기록에 반영돼" : "먹은 거 하나 골라봐."}
         </Text>
       </View>
       {food ? (

@@ -23,7 +23,7 @@ import { BurnStage } from "../../src/burn/BurnStage";
 import { remainingMinutes, remainingSteps } from "../../src/data/calc";
 import { foodById } from "../../src/data/foods";
 import { durations, labels, type Workout } from "../../src/data/met";
-import { totalKcal } from "../../src/data/rollover";
+import { totalKcal, type DayLog } from "../../src/data/rollover";
 import { flameState } from "../../src/health/cadence";
 import { choose, discard, inject, workout } from "../../src/store/useDayLog";
 import { usePlate, progress } from "../../src/store/usePlate";
@@ -49,7 +49,8 @@ export default function Main() {
     [now, setNow] = useState(Date.now);
   const [shown, show] = useState(top?.uid),
     [entering, enter] = useState<"drop" | "rise">();
-  const current = items.find((i) => i.uid === shown) ?? top;
+  const current =
+    items.find((i) => i.uid === (day.completionUid ?? shown)) ?? top;
   const total = totalKcal(day),
     left = Math.max(0, total - day.burnKcal),
     kg = book.settings.weight;
@@ -58,17 +59,19 @@ export default function Main() {
   const pct = day.percent >= 100 ? 100 : Math.min(99, Math.round(day.percent)),
     reduced = quiet || book.settings.reduceMotion;
   const last = day.workouts[day.workouts.length - 1]?.at ?? 0;
-  const lastVisible = useRef<{ uid: string; progress: number } | undefined>(
-    undefined,
+  const lastVisible = useRef<DayLog | undefined>(undefined);
+  const previousItem = lastVisible.current?.items.find(
+    (i) => i.uid === current?.uid,
   );
   const startProgress =
-    lastVisible.current?.uid === current?.uid
-      ? lastVisible.current?.progress
+    lastVisible.current?.date === day.date && current
+      ? previousItem
+        ? progress(previousItem)
+        : 0
       : undefined;
   useEffect(() => {
-    if (visible && current)
-      lastVisible.current = { uid: current.uid, progress: progress(current) };
-  }, [visible, current]);
+    if (visible) lastVisible.current = day;
+  }, [visible, day]);
   const previousDate = useRef(day.date);
   const [dateNotice, newDateNotice] = useState(false);
   useEffect(() => {
@@ -85,6 +88,19 @@ export default function Main() {
     last,
     Math.max(now, last),
   );
+  const completion = day.completionUid;
+  const [stampShown, setStampShown] = useState<string>();
+  useEffect(() => {
+    setStampShown(undefined);
+    if (!visible || !completion) return;
+    const delay = setTimeout(
+      () => setStampShown(completion),
+      reduced ? 300 : 900,
+    );
+    return () => clearTimeout(delay);
+  }, [completion, visible, reduced]);
+  const showResult = !!completion && stampShown === completion;
+  const todayCards = book.showcase.filter((card) => card.date === day.date);
   const sound = useAudioPlayer(require("../../assets/sizzle.wav"));
   const lastFlame = useRef(state);
   useEffect(() => {
@@ -181,7 +197,7 @@ export default function Main() {
                   ? "drop"
                   : undefined)
               }
-              finale={day.percent >= 100}
+              finale={!!completion}
               label={label}
             />
           ) : (
@@ -211,6 +227,15 @@ export default function Main() {
             </Text>
           </Pressable>
         </View>
+        {showResult && (
+          <Text accessibilityLiveRegion="polite" style={s.head}>
+            오늘 {todayCards.length}번째 소각 · 총{" "}
+            {Math.round(
+              todayCards.reduce((n, c) => n + c.kcal, 0),
+            ).toLocaleString()}{" "}
+            kcal
+          </Text>
+        )}
         <View style={s.spread}>
           <Text style={s.tag}>
             {steps.toLocaleString()}보 남음 · 산책 {walk}분
@@ -285,11 +310,20 @@ export default function Main() {
             />
           ))}
         </View>
-        <Button
-          primary
-          label="＋ 음식 담기"
-          onPress={() => router.push("/add")}
-        />
+        <View style={s.row}>
+          <Button
+            wide
+            primary={showResult}
+            label={showResult ? "진열장에 넣기" : "소각 진열장"}
+            onPress={() => router.push("/showcase")}
+          />
+          <Button
+            wide
+            primary={!showResult}
+            label={showResult ? "하나 더" : "＋ 음식 담기"}
+            onPress={() => router.push("/add")}
+          />
+        </View>
       </View>
       <Sheet
         open={demoOpen}
@@ -347,17 +381,6 @@ export default function Main() {
               <Button label="버리기" onPress={() => discard(i.uid)} />
             )}
           </View>
-        ))}
-        {book.unfinished.map((i) => (
-          <Text
-            key={i.date + i.uid}
-            style={[
-              s.small,
-              { backgroundColor: color.track, padding: space.sm },
-            ]}
-          >
-            미완 · {foodById(i.foodId).name} · {i.date}
-          </Text>
         ))}
       </Sheet>
       <Sheet
