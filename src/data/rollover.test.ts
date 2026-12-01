@@ -116,17 +116,39 @@ test("이전 기록의 완료 음식은 복원하고 미완 중복은 제거한�
   );
   assert.deepEqual(restoreBook(restored), restored);
 });
-test("온보딩 40%는 기본 체중·70kg에서 누적 걸음으로 복원되고 반복 적용해도 같다", () => {
+test("온보딩 시드를 복원한 뒤 0보·적은 걸음·많은 걸음을 폴링해도 중복 합산하지 않는다", () => {
   for (const weight of [65, 70]) {
     const day = emptyBook(date).days[date];
-    const seeded = seedOnboarding(day, 240, weight, 100);
-    assert.equal(seeded.steps, Math.round(96 / ((0.04 * weight) / 70)));
-    const settled = settle(
-      { ...seeded, items: [{ ...item("1", 0, 0), kcal: 240, original: 240 }] },
-      weight,
+    const food = { ...item("1", 0, 0), kcal: 240, original: 240 };
+    const seeded = seedOnboarding({ ...day, items: [food] }, 240, weight, 100);
+    assert.equal(seeded.steps, 0);
+    assert.equal(
+      seeded.onboardingSeedSteps,
+      Math.round(96 / ((0.04 * weight) / 70)),
     );
-    assert.equal(Math.round(settled.percent), 40);
-    assert.equal(seedOnboarding(settled, 240, weight, 200).steps, seeded.steps);
-    assert.equal(JSON.parse(JSON.stringify(settled)).steps, seeded.steps);
+    assert.equal(seedOnboarding(seeded, 240, weight, 200), seeded);
+    const restored = JSON.parse(JSON.stringify(seeded));
+    for (const steps of [0, 1000, 5000]) {
+      const polled = settle({ ...restored, steps }, weight);
+      assert.equal(polled.steps, steps);
+      assert.equal(
+        Math.round(polled.percent),
+        steps < 5000
+          ? 40
+          : Math.round(((5000 * 0.04 * weight) / 70 / 240) * 100),
+      );
+    }
   }
+});
+test("온보딩 시드는 다음 날 걸음이나 소각량으로 이월되지 않는다", () => {
+  const book = emptyBook(date);
+  const day = seedOnboarding(
+    { ...book.days[date], items: [item("1", 0, 0)] },
+    100,
+    65,
+    100,
+  );
+  const next = advance(updateDay(book, day, 100), new Date(2026, 11, 1, 6));
+  assert.equal(next.days[next.date].onboardingSeedSteps, undefined);
+  assert.equal(next.days[next.date].burnKcal, 0);
 });

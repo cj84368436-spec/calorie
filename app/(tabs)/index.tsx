@@ -43,6 +43,8 @@ export default function Main() {
   const { book, day, items, pending, top } = usePlate();
   const { width, height } = useWindowDimensions(),
     { visible, quiet } = useStageVisible();
+  const [viewportHeight, setViewportHeight] = useState(0);
+  const [summaryHeight, setSummaryHeight] = useState(0);
   const [demoOpen, setDemoOpen] = useState(false);
   const [list, open] = useState(false),
     [type, select] = useState<Workout>(),
@@ -141,7 +143,14 @@ export default function Main() {
   ]);
   if (!book.settings.onboarded) return <Redirect href="/onboarding" />;
   const stageW = width - 2 * space.md,
-    stageH = height * size.stageRatio;
+    targetHeight = height * size.stageRatio;
+  const stageH =
+    viewportHeight && summaryHeight
+      ? Math.min(
+          targetHeight,
+          Math.max(size.tap, viewportHeight - summaryHeight - space.sm),
+        )
+      : targetHeight;
   const currentFood = current ? foodById(current.foodId) : undefined;
   const others = pending
     .filter((i) => i.uid !== current?.uid)
@@ -178,7 +187,13 @@ export default function Main() {
           </Pressable>
         </View>
       </View>
-      <ScrollView contentContainerStyle={[s.body, { paddingBottom: space.sm }]}>
+      <ScrollView
+        style={{ flex: 1 }}
+        onLayout={({ nativeEvent }) =>
+          setViewportHeight(nativeEvent.layout.height)
+        }
+        contentContainerStyle={[s.body, { paddingBottom: space.sm }]}
+      >
         <View>
           {visible ? (
             <BurnStage
@@ -227,54 +242,66 @@ export default function Main() {
             </Text>
           </Pressable>
         </View>
-        {showResult && (
-          <Text accessibilityLiveRegion="polite" style={s.head}>
-            오늘 {todayCards.length}번째 소각 · 총{" "}
-            {Math.round(
-              todayCards.reduce((n, c) => n + c.kcal, 0),
-            ).toLocaleString()}{" "}
-            kcal
-          </Text>
-        )}
-        <View style={s.spread}>
-          <Text style={s.tag}>
-            {steps.toLocaleString()}보 남음 · 산책 {walk}분
-          </Text>
-          <Tag text={pct + "%"} />
-        </View>
-        <Gauge percent={pct} duration={reduced || !visible ? 0 : 300} />
-        <View style={s.spread}>
-          <Text style={s.small}>
-            {Math.round(total)}kcal 중 {Math.round(day.burnKcal)}kcal 태우는 중
-          </Text>
-          <Text style={s.small}>체중 {kg}kg 기준</Text>
-        </View>
         <View
-          style={[
-            s.row,
-            {
-              backgroundColor: color.surface,
-              borderColor: color.line,
-              borderWidth: 1,
-              borderRadius: size.radius,
-              gap: 0,
-              paddingVertical: space.sm,
-            },
-          ]}
+          onLayout={({ nativeEvent }) =>
+            setSummaryHeight(nativeEvent.layout.height)
+          }
+          style={{ gap: space.xs }}
         >
-          {(["walk", "run", "stairs", "strength"] as const).map((t) => {
-            const Icon = icons[t];
-            return (
-              <View
-                key={t}
-                style={{ width: "25%", alignItems: "center", gap: space.tiny }}
-              >
-                <Icon size={19} color={color.accent} />
-                <Text style={s.small}>{labels[t]}</Text>
-                <Text style={s.tag}>{remainingMinutes(left, t, kg)}분</Text>
-              </View>
-            );
-          })}
+          {showResult && (
+            <Text accessibilityLiveRegion="polite" style={s.head}>
+              오늘 {todayCards.length}번째 소각 · 총{" "}
+              {Math.round(
+                todayCards.reduce((n, c) => n + c.kcal, 0),
+              ).toLocaleString()}{" "}
+              kcal
+            </Text>
+          )}
+          <View style={s.spread}>
+            <Text style={s.tag}>
+              {steps.toLocaleString()}보 남음 · 산책 {walk}분
+            </Text>
+            <Tag text={pct + "%"} />
+          </View>
+          <Gauge percent={pct} duration={reduced || !visible ? 0 : 300} />
+          <View style={s.spread}>
+            <Text style={s.small}>
+              {Math.round(total)}kcal 중 {Math.round(day.burnKcal)}kcal 태우는
+              중
+            </Text>
+            <Text style={s.small}>체중 {kg}kg 기준</Text>
+          </View>
+          <View
+            style={[
+              s.row,
+              {
+                backgroundColor: color.surface,
+                borderColor: color.line,
+                borderWidth: 1,
+                borderRadius: size.radius,
+                gap: 0,
+                paddingVertical: space.xs,
+              },
+            ]}
+          >
+            {(["walk", "run", "stairs", "strength"] as const).map((t) => {
+              const Icon = icons[t];
+              return (
+                <View
+                  key={t}
+                  style={{
+                    width: "25%",
+                    alignItems: "center",
+                    gap: space.tiny,
+                  }}
+                >
+                  <Icon size={19} color={color.accent} />
+                  <Text style={s.small}>{labels[t]}</Text>
+                  <Text style={s.tag}>{remainingMinutes(left, t, kg)}분</Text>
+                </View>
+              );
+            })}
+          </View>
         </View>
         {dateNotice && <Text style={s.muted}>날 바뀌었다</Text>}
         {total > 0 && total <= 10 && (

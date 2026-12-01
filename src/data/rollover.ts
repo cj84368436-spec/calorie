@@ -19,6 +19,7 @@ export type DayLog = StepSnapshot & {
   date: string;
   items: Item[];
   workouts: Session[];
+  onboardingSeedSteps?: number;
   completionUid?: string;
   selected?: string;
   carried: boolean;
@@ -104,8 +105,10 @@ export function totalKcal(day: DayLog) {
 export function settle(day: DayLog, weight: number): DayLog {
   const total = totalKcal(day);
   const activityKcal =
-    stepsKcal(day.steps, weight, day.runningSteps) +
-    day.workouts.reduce((sum, w) => sum + w.kcal, 0);
+    Math.max(
+      stepsKcal(day.steps, weight, day.runningSteps),
+      stepsKcal(day.onboardingSeedSteps ?? 0, weight),
+    ) + day.workouts.reduce((sum, w) => sum + w.kcal, 0);
   const discardedKcal = day.items.reduce(
     (sum, i) => sum + (i.discarded ? i.burned : 0),
     0,
@@ -137,11 +140,18 @@ export function seedOnboarding(
   weight: number,
   at: number,
 ): DayLog {
-  const missing = Math.max(0, kcal * 0.4 - day.burnKcal);
-  const extra = Math.round(missing / stepsKcal(1, weight));
-  return extra
-    ? { ...day, steps: day.steps + extra, changedAt: at, cadence: 100 }
-    : day;
+  if (day.onboardingSeedSteps !== undefined) return day;
+  const workoutKcal = day.workouts.reduce(
+    (sum, workout) => sum + workout.kcal,
+    0,
+  );
+  const seed = Math.round(
+    Math.max(0, kcal * 0.4 - workoutKcal) / stepsKcal(1, weight),
+  );
+  // 실제 걸음 스냅샷은 보존하고, 첫날 소각 계산에만 시드 하한을 적용한다.
+  return day.burnKcal < kcal * 0.4
+    ? { ...day, onboardingSeedSteps: seed, changedAt: at, cadence: 100 }
+    : { ...day, onboardingSeedSteps: seed };
 }
 
 function uniqueUnfinished(rows: Book["unfinished"]) {

@@ -34,8 +34,8 @@ export const size = {
   cardW: 96,
   cardH: 112,
   radius: 18,
-  stageRatio: 0.55,
-  foodWidthRatio: 0.96,
+  stageRatio: 0.50,
+  foodWidthRatio: 0.87,
   foodHeightRatio: 0.83,
 };
 export const styles = StyleSheet.create({
