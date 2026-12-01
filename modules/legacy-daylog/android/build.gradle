@@ -1,0 +1,12 @@
+// 기존 AsyncStorage에서 큰 기록을 복원하는 로컬 Expo 모듈을 빌드한다.
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'app.calorie.storage'
+version = '1.0.0'
+
+android {
+  namespace 'app.calorie.storage'
+}

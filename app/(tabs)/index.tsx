@@ -317,6 +317,11 @@ export default function Main() {
             }
           />
         )}
+        {limited && (
+          <Text style={s.muted}>
+            남은 걸음은 Pro에서 이어서 소각할 수 있어요.
+          </Text>
+        )}
         {limited && pending.length > 0 && (
           <Button
             label="오늘 무료 소각 완료 · Pro로 계속"

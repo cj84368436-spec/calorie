@@ -2,6 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { activityKcal, MINUTE, snapshot } from "../health/activity";
+import { correctRecentCadence } from "../health/history";
 import { flameState } from "../health/cadence";
 import { clipWorkout, combineMinutes } from "../health/native";
 import { emptyBook } from "./rollover";
@@ -24,13 +25,29 @@ function sample(
   return snapshot({ minutes: samples(steps, floors), workouts: [] }, now);
 }
 
-test("130보 5분, 150보 3분만 강도 보정을 적용", () => {
+test("연속 150보 3분을 채운 걸음만 러닝으로 집계", () => {
   assert.equal(sample([130, 130, 130, 130]).runningSteps, 0);
-  assert.equal(sample([130, 130, 130, 130, 130]).runningSteps, 650);
+  assert.equal(sample([130, 130, 130, 130, 130]).runningSteps, 0);
   assert.equal(sample([150, 150]).blueAt, 0);
   assert.equal(sample([150, 150, 150]).runningSteps, 450);
   assert.equal(sample([150, 150, 0, 150]).runningSteps, 0);
-  assert.equal(sample([130, 130, 150, 150, 150]).runningSteps, 710);
+  assert.equal(sample([130, 130, 150, 150, 150]).runningSteps, 450);
+});
+
+test("70kg 파워워킹 130~149보 5분은 기본 열량, 러닝 150보 3분은 1.6배이며 둘 다 강불이다", () => {
+  for (const [pace, duration, kcal] of [
+    [130, 5, 26],
+    [149, 5, 29.8],
+    [150, 3, 28.8],
+  ]) {
+    const now = start + duration * MINUTE;
+    const d = sample(Array(duration).fill(pace));
+    assert.equal(
+      flameState(0, d.cadence, d.changedAt, 0, now, d.blueAt),
+      "blue",
+    );
+    assert.ok(Math.abs(activityKcal({ ...day, ...d }, 70) - kcal) < 1e-9);
+  }
 });
 
 test("부분 분과 과거 기록을 현재 러닝으로 처리하지 않는다", () => {
@@ -135,4 +152,41 @@ test("걸음 없이 도착한 최근 운동만 강불을 켜고, 같은 기록�
     flameState(10, 0, 0, 0, now + 10 * MINUTE, current.blueAt),
     "idle",
   );
+});
+
+test("오프라인 복원에서도 이전 버전의 파워워킹 보정과 이월 잔량을 바로잡는다", () => {
+  const date = "2026-11-30";
+  const today = "2026-12-01";
+  const book = emptyBook(today);
+  book.settings.weight = 70;
+  const food = {
+    uid: "a",
+    foodId: "donut",
+    qty: 1,
+    original: 100,
+    kcal: 100,
+    burned: 41.6,
+    addedAt: 0,
+    days: 0,
+  };
+  book.days[date] = {
+    ...day,
+    ...sample(Array(5).fill(130)),
+    runningSteps: 650,
+    carried: true,
+    items: [food],
+    burnKcal: 41.6,
+    percent: 41.6,
+  };
+  book.days[today] = {
+    ...book.days[today],
+    carried: true,
+    items: [{ ...food, days: 1, kcal: (100 - 41.6) * 0.9, burned: 0 }],
+  };
+  const now = new Date(2026, 11, 1, 9);
+  const fixed = correctRecentCadence(book, now, false);
+  assert.equal(fixed.days[date].runningSteps, 0);
+  assert.ok(Math.abs(fixed.days[date].burnKcal - 26) < 1e-9);
+  assert.equal(fixed.days[today].items[0].kcal, (100 - 26) * 0.9);
+  assert.equal(correctRecentCadence(fixed, now, false), fixed);
 });

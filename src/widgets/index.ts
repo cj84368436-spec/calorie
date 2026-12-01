@@ -3,6 +3,8 @@ import { Platform } from "react-native";
 import type { Book } from "../data/rollover";
 import { makeSnapshot, snapshotKey } from "./snapshot";
 
+import { requestWidgetReload } from "./reload";
+
 let pending = Promise.resolve();
 let lastPayload: string | undefined;
 export function publishWidget(
@@ -19,11 +21,11 @@ export function publishWidget(
       if (Platform.OS === "ios") {
         const { ExtensionStorage } =
           require("@bacons/apple-targets") as typeof import("@bacons/apple-targets");
-        new ExtensionStorage("group.app.calorie.plate").set(
-          snapshotKey,
-          payload,
+        const storage = new ExtensionStorage("group.app.calorie.plate");
+        storage.set(snapshotKey, payload);
+        requestWidgetReload(storage, () =>
+          ExtensionStorage.reloadWidget("PlateWidget"),
         );
-        ExtensionStorage.reloadWidget("PlateWidget");
       } else if (Platform.OS === "android") {
         const { updateWidgets } =
           require("./android") as typeof import("./android");

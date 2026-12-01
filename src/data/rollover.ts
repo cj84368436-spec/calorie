@@ -25,6 +25,7 @@ export type DayLog = StepSnapshot & {
   date: string;
   items: Item[];
   workouts: Session[];
+  healthArchived?: true;
   onboardingSeedSteps?: number;
   completionUid?: string;
   selected?: string;
@@ -281,8 +282,37 @@ export function discardItem(book: Book, uid: string, pro = false): Book {
   };
 }
 
+export function yesterdayKey(now: Date) {
+  const yesterday = new Date(now);
+  yesterday.setDate(yesterday.getDate() - 1);
+  return dateKey(yesterday);
+}
+
+// 소각 결과와 직접 입력한 운동은 보존하고 재동기화 기간 밖의 센서 원본만 정리한다.
+export function compactHealthHistory(book: Book, now = new Date()): Book {
+  const cutoff = yesterdayKey(now);
+  let days = book.days;
+  for (const [date, day] of Object.entries(book.days)) {
+    if (date >= cutoff || day.healthArchived) continue;
+    if (days === book.days) days = { ...days };
+    days[date] = {
+      ...newDay(date),
+      healthArchived: true,
+      items: day.items,
+      workouts: day.workouts,
+      burnKcal: day.burnKcal,
+      percent: day.percent,
+      carried: day.carried,
+      selected: day.selected,
+      completionUid: day.completionUid,
+    };
+  }
+  return days === book.days ? book : { ...book, days };
+}
+
 // v1 기록에는 완료 시각이 없어 일자와 음식별 소각량으로 과거 카드를 복원한다.
-export function restoreBook(saved: Book): Book {
+export function restoreBook(saved: Book, now = new Date()): Book {
+  saved = compactHealthHistory(saved, now);
   const completedUids = saved.completedUids ?? {};
   if (!saved.completedUids) {
     const record = (date: string, uid: string) => {
@@ -384,5 +414,8 @@ export function advance(
       items: [...previous.slice(0, 3), ...day.items],
     };
   }
-  return updateDay({ ...book, unfinished, showcase }, day, now.getTime(), pro);
+  return compactHealthHistory(
+    updateDay({ ...book, unfinished, showcase }, day, now.getTime(), pro),
+    now,
+  );
 }

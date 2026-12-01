@@ -8,7 +8,8 @@ export const MINUTE = 60000;
 const FLOOR_KCAL_AT_70_KG = 16 * 0.15;
 
 function minuteIntensity(minutes: HealthMinute[]) {
-  const intense = new Set<number>();
+  const runningMinutes = new Set<number>();
+  let blueAt = 0;
   let brisk = 0;
   let run = 0;
   let floors = 0;
@@ -20,18 +21,32 @@ function minuteIntensity(minutes: HealthMinute[]) {
     brisk = complete && m.steps >= 130 ? brisk + 1 : 0;
     run = complete && m.steps >= 150 ? run + 1 : 0;
     floors = m.floors > 0 ? floors + m.floors : 0;
-    const count = brisk >= 5 ? 5 : run >= 3 ? 3 : 0;
-    for (let j = i - count + 1; j <= i; j++) intense.add(minutes[j].at);
-    if (floors >= 3) intense.add(m.at);
+    if (run >= 3) {
+      for (let j = i - 2; j <= i; j++) runningMinutes.add(minutes[j].at);
+    }
+    if (brisk >= 5 || run >= 3 || floors >= 3) blueAt = m.end ?? m.at + MINUTE;
   }
-  return intense;
+  return { runningMinutes, blueAt };
+}
+
+function countRunningSteps(minutes: HealthMinute[], running: Set<number>) {
+  return Math.round(
+    minutes.reduce((n, m) => n + (running.has(m.at) ? m.steps : 0), 0),
+  );
+}
+
+export function correctedCadence(day: DayLog): DayLog {
+  if (!day.healthMinutes) return day;
+  const { runningMinutes } = minuteIntensity(day.healthMinutes);
+  const runningSteps = countRunningSteps(day.healthMinutes, runningMinutes);
+  return runningSteps === day.runningSteps ? day : { ...day, runningSteps };
 }
 
 export function snapshot(raw: NativeActivity, now: number): StepSnapshot {
   const minutes = raw.minutes
     .filter((m) => m.at <= now && (m.steps > 0 || m.floors > 0))
     .sort((a, b) => a.at - b.at);
-  const intense = minuteIntensity(minutes);
+  const { runningMinutes, blueAt } = minuteIntensity(minutes);
   const workouts = [
     ...new Map(
       raw.workouts.map((w) => [
@@ -45,15 +60,13 @@ export function snapshot(raw: NativeActivity, now: number): StepSnapshot {
   const changedAt = latest ? endOf(latest) : 0;
   return {
     steps: Math.round(minutes.reduce((n, m) => n + m.steps, 0)),
-    runningSteps: Math.round(
-      minutes.reduce((n, m) => n + (intense.has(m.at) ? m.steps : 0), 0),
-    ),
+    runningSteps: countRunningSteps(minutes, runningMinutes),
     floors: minutes.reduce((n, m) => n + m.floors, 0),
     cadence:
       latest && now - changedAt < 3 * MINUTE ? Math.round(latest.steps) : 0,
     changedAt,
     blueAt: Math.max(
-      minutes.reduce((at, m) => (intense.has(m.at) ? endOf(m) : at), 0),
+      Math.min(blueAt, now),
       workouts.reduce(
         (at, w) =>
           w.start <= now &&
@@ -87,11 +100,11 @@ export function activityKcal(day: DayLog, kg: number) {
           : kcalPerMinute(w.exercise, kg) / MINUTE,
     }));
   const minutes = day.healthMinutes ?? [];
-  const intense = minuteIntensity(minutes);
+  const { runningMinutes } = minuteIntensity(minutes);
   const steps = minutes.map((m) => {
     const end = m.end ?? m.at + MINUTE;
     const kcal = Math.max(
-      stepsKcal(m.steps, kg, intense.has(m.at) ? m.steps : 0),
+      stepsKcal(m.steps, kg, runningMinutes.has(m.at) ? m.steps : 0),
       (m.floors * FLOOR_KCAL_AT_70_KG * kg) / 70,
     );
     return { start: m.at, end, rate: kcal / Math.max(1, end - m.at) };

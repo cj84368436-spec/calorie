@@ -5,6 +5,7 @@ import { Alert } from "react-native";
 import {
   advance,
   dateKey,
+  yesterdayKey,
   emptyBook,
   updateDay,
   discardItem,
@@ -16,7 +17,7 @@ import {
 import { kcalPerMinute } from "../data/calc";
 import type { Workout } from "../data/met";
 import type { Food } from "../data/foods";
-import { reconcileYesterday } from "../health/history";
+import { correctRecentCadence, reconcileYesterday } from "../health/history";
 import type { StepSnapshot } from "../health/types";
 import { readHealth } from "../health";
 import { getAccess, initBilling, subscribeBilling } from "../billing";
@@ -78,7 +79,8 @@ async function bootstrap() {
   // 이전 버전에서 저장된 디버그 플래그로 실데이터를 계속 덮어쓰지 않는다.
   saved = { ...saved, settings: { ...saved.settings, demo: false } };
   const now = new Date();
-  if (saved.settings.healthEnabled && saved.date < dateKey(now)) {
+  saved = correctRecentCadence(saved, now, getAccess().pro);
+  if (saved.settings.healthEnabled && saved.date === yesterdayKey(now)) {
     const day = saved.days[saved.date];
     const snapshot = await readHealth(day, saved.settings.weight);
     saved = updateDay(
@@ -121,6 +123,7 @@ export async function pollSteps(includeYesterday = false) {
     tick();
     return;
   }
+  if (book.date < yesterdayKey(new Date())) tick();
   const day = book.days[book.date];
   if (includeYesterday && day.date === dateKey()) {
     const yesterday = new Date();
@@ -232,16 +235,20 @@ export function addFood(food: Food, qty: number, onboarding = false) {
 export function inject(steps: number, cadence: number) {
   if (!book.settings.demo || !Number.isSafeInteger(steps) || steps < 0) return;
   editDay((d) => {
+    const added = Math.max(0, steps - d.steps);
+    const minutes = cadence > 0 ? added / cadence : 0;
+    const running = cadence >= 150 && minutes >= 3;
+    const strongFlame = running || (cadence >= 130 && minutes >= 5);
     const runningSteps = Math.min(
       steps,
-      d.runningSteps + (cadence >= 150 ? Math.max(0, steps - d.steps) : 0),
+      d.runningSteps + (running ? added : 0),
     );
     return {
       ...d,
       steps,
       cadence,
       runningSteps,
-      blueAt: steps > d.steps && cadence >= 150 ? Date.now() : 0,
+      blueAt: strongFlame ? Date.now() : 0,
       changedAt: steps > d.steps ? Date.now() : d.changedAt,
     };
   });

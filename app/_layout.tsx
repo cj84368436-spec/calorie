@@ -4,6 +4,7 @@ import { ActivityIndicator, AppState, Text, View } from "react-native";
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { restore, pollSteps, refreshSurfaces } from "../src/store/useDayLog";
+import { flushSave } from "../src/store/storage";
 import { refreshBilling } from "../src/billing";
 import { Button } from "../src/ui/Controls";
 import { color, styles as s } from "../src/ui/theme";
@@ -38,6 +39,8 @@ export default function Layout() {
         void pollSteps(true);
         scheduleBoundary();
         timer = setInterval(() => void pollSteps(), 60000);
+      } else {
+        flushSave();
       }
     }
     update(AppState.currentState ?? "active");

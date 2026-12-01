@@ -143,8 +143,10 @@ export function renderReceipt(
     38,
     { align: "right" },
   );
-  text("걸음 수", left, 1462, 35, { ink: color.muted });
-  text(`${number(receipt.steps)} 걸음`, right, 1462, 38, { align: "right" });
+  if (receipt.steps !== null) {
+    text("걸음 수", left, 1462, 35, { ink: color.muted });
+    text(`${number(receipt.steps)} 걸음`, right, 1462, 38, { align: "right" });
+  }
 
   canvas.save();
   canvas.translate(center, 1604);

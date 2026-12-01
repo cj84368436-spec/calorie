@@ -1,5 +1,12 @@
 // 늦게 동기화된 전날 활동을 원래 날짜에 배분하고 오늘 이월 잔량을 보정한다.
-import { updateDay, type Book, type DayLog } from "../data/rollover";
+import {
+  dateKey,
+  yesterdayKey,
+  updateDay,
+  type Book,
+  type DayLog,
+} from "../data/rollover";
+import { correctedCadence } from "./activity";
 import type { StepSnapshot } from "./types";
 
 export function reconcileYesterday(
@@ -43,4 +50,26 @@ export function reconcileYesterday(
     ),
   };
   return updateDay(corrected, { ...today, items }, now, pro);
+}
+
+// 권한이 끊겨도 보관 중인 두 날짜의 과거 파워워킹 보정을 바로잡는다.
+export function correctRecentCadence(
+  book: Book,
+  now: Date,
+  pro: boolean,
+): Book {
+  const today = dateKey(now);
+  const yesterday = yesterdayKey(now);
+  if (book.date !== today && book.date !== yesterday) return book;
+  const prior = book.days[yesterday];
+  if (book.date === today && prior) {
+    const corrected = correctedCadence(prior);
+    if (corrected !== prior)
+      book = reconcileYesterday(book, prior, corrected, now.getTime(), pro);
+  }
+  const day = book.days[book.date];
+  const corrected = correctedCadence(day);
+  return day === corrected
+    ? book
+    : updateDay(book, corrected, now.getTime(), pro);
 }
