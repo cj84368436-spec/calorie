@@ -1,0 +1,83 @@
+// 기록을 복원한 후 라우터를 열고 포그라운드에서 날짜와 목업 걸음을 갱신한다.
+import { useEffect, useState } from "react";
+import { ActivityIndicator, AppState, Text, View } from "react-native";
+import { Stack } from "expo-router";
+import { StatusBar } from "expo-status-bar";
+import { restore, pollSteps, tick } from "../src/store/useDayLog";
+import { Button } from "../src/ui/Controls";
+import { color, styles as s } from "../src/ui/theme";
+export default function Layout() {
+  const [ready, setReady] = useState(false),
+    [failed, fail] = useState(false),
+    [attempt, retry] = useState(0);
+  useEffect(() => {
+    restore()
+      .then(() => setReady(true))
+      .catch(() => fail(true));
+  }, [attempt]);
+  useEffect(() => {
+    if (!ready) return;
+    let timer: ReturnType<typeof setInterval> | undefined;
+    let boundary: ReturnType<typeof setTimeout> | undefined;
+    function scheduleBoundary() {
+      const now = new Date();
+      const next = new Date(now);
+      next.setHours(now.getHours() < 6 ? 6 : 24, 0, 0, 0);
+      boundary = setTimeout(() => {
+        tick();
+        scheduleBoundary();
+      }, next.getTime() - now.getTime());
+    }
+    function update(state: string) {
+      clearInterval(timer);
+      clearTimeout(boundary);
+      if (state === "active") {
+        void pollSteps();
+        scheduleBoundary();
+        timer = setInterval(() => void pollSteps(), 60000);
+      }
+    }
+    update(AppState.currentState ?? "active");
+    const sub = AppState.addEventListener("change", (v) => {
+      if (v === "active") tick();
+      update(v);
+    });
+    return () => {
+      clearInterval(timer);
+      clearTimeout(boundary);
+      sub.remove();
+    };
+  }, [ready]);
+  if (!ready)
+    return (
+      <View
+        style={[s.page, { alignItems: "center", justifyContent: "center" }]}
+      >
+        {failed ? (
+          <>
+            <Text style={s.text}>오늘 기록을 열지 못했어.</Text>
+            <Button
+              label="다시 열기"
+              onPress={() => {
+                fail(false);
+                retry(attempt + 1);
+              }}
+            />
+          </>
+        ) : (
+          <ActivityIndicator color={color.accent} />
+        )}
+      </View>
+    );
+  return (
+    <>
+      <StatusBar style="dark" />
+      <Stack
+        screenOptions={{
+          headerShown: false,
+          contentStyle: { backgroundColor: color.paper },
+        }}
+      />
+    </>
+  );
+}

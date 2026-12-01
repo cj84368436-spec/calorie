@@ -1,0 +1,95 @@
+// 터치 버튼, 안전 영역과 닫을 수 있는 하단 시트를 제공한다.
+import type { ReactNode } from "react";
+import { Modal, Pressable, ScrollView, Text, View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { X } from "lucide-react-native";
+import { color, space, styles as s } from "./theme";
+export function Page({ children }: { children: ReactNode }) {
+  return <SafeAreaView style={s.page}>{children}</SafeAreaView>;
+}
+export function Button({
+  label,
+  onPress,
+  primary,
+  wide,
+  onLongPress,
+}: {
+  label: string;
+  onPress: () => void;
+  primary?: boolean;
+  wide?: boolean;
+  onLongPress?: () => void;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      onLongPress={onLongPress}
+      style={({ pressed }) => [
+        s.button,
+        primary && s.primary,
+        wide && { flex: 1 },
+        pressed && { opacity: 0.75 },
+      ]}
+    >
+      <Text style={[s.buttonText, primary && s.white]}>{label}</Text>
+    </Pressable>
+  );
+}
+export function Sheet({
+  title,
+  open,
+  close,
+  children,
+}: {
+  title: string;
+  open: boolean;
+  close: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <Modal
+      transparent
+      visible={open}
+      animationType="slide"
+      onRequestClose={close}
+    >
+      <View
+        style={{
+          flex: 1,
+          justifyContent: "flex-end",
+          backgroundColor: color.scrim,
+        }}
+      >
+        <Pressable
+          style={{ flex: 1 }}
+          accessibilityLabel="닫기"
+          onPress={close}
+        />
+        <SafeAreaView
+          edges={["bottom"]}
+          style={{
+            maxHeight: "80%",
+            backgroundColor: color.paper,
+            borderTopLeftRadius: space.lg,
+            borderTopRightRadius: space.lg,
+            padding: space.md,
+          }}
+        >
+          <View style={s.spread}>
+            <Text style={s.head}>{title}</Text>
+            <Pressable accessibilityLabel="닫기" style={s.icon} onPress={close}>
+              <X color={color.ink} />
+            </Pressable>
+          </View>
+          <ScrollView
+            keyboardShouldPersistTaps="handled"
+            contentContainerStyle={{ gap: space.sm, paddingVertical: space.sm }}
+          >
+            {children}
+          </ScrollView>
+        </SafeAreaView>
+      </View>
+    </Modal>
+  );
+}

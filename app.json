@@ -1,0 +1,30 @@
+{
+  "expo": {
+    "name": "칼로리",
+    "slug": "calorie",
+    "version": "1.0.0",
+    "scheme": "calorie",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "bundleIdentifier": "app.calorie.plate"
+    },
+    "android": {
+      "package": "app.calorie.plate"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-dev-client",
+      "expo-font",
+      [
+        "expo-audio",
+        {
+          "microphonePermission": false,
+          "recordAudioAndroid": false,
+          "enableBackgroundPlayback": false
+        }
+      ]
+    ],
+    "platforms": ["ios", "android"]
+  }
+}
