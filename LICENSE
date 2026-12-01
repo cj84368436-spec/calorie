@@ -19,3 +19,23 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+---
+
+칼로리 앱 (app.calorie.plate)
+
+Copyright (c) 2026 김창준
+
+이 저장소에서 직접 작성한 애플리케이션 코드 — 화면(app/), 데이터와 저장소(src/),
+iOS 위젯(targets/), Expo 설정 플러그인(plugins/), 문서(docs/, README.md) — 는
+위 MIT 라이선스와 같은 조건으로 배포합니다. 위 Expo 저작권 고지는 Expo에서 가져온
+코드와 설정에 그대로 적용됩니다.
+
+다음 자료는 각자의 라이선스를 따릅니다.
+
+- src/receipt/ReceiptKorean.ttf, src/receipt/OFL.txt
+  Noto Sans KR Thin. Copyright 2014-2021 Adobe, with Reserved Font Name 'Source'.
+  SIL Open Font License 1.1. 전문은 src/receipt/OFL.txt와 앱의 설정 → 오픈소스
+  라이선스 화면에서 확인할 수 있습니다. 이 글꼴은 단독으로 판매하지 않습니다.
+- 그 밖의 npm 의존성은 각 패키지의 라이선스를 따르며, 주요 고지는 앱의
+  설정 → 오픈소스 라이선스 화면에 모아 두었습니다.

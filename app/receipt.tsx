@@ -25,6 +25,7 @@ import { useDayLog } from "../src/store/useDayLog";
 import { usePro } from "../src/store/usePro";
 import { Button, Page } from "../src/ui/Controls";
 import { color, space, styles as s } from "../src/ui/theme";
+import { demoReceiptNotice } from "../src/legal/notices";
 
 export default function Receipt() {
   const { date: param } = useLocalSearchParams<{ date?: string }>();
@@ -60,7 +61,7 @@ export default function Receipt() {
           />
         </View>
       ) : data ? (
-        <ReceiptPreview data={data} />
+        <ReceiptPreview data={data} demo={book.settings.demo} />
       ) : (
         <View style={s.body}>
           <Text style={s.text}>이 날짜에 소각 완료한 음식이 없어.</Text>
@@ -70,7 +71,7 @@ export default function Receipt() {
   );
 }
 
-function ReceiptPreview({ data }: { data: ReceiptData }) {
+function ReceiptPreview({ data, demo }: { data: ReceiptData; demo: boolean }) {
   const [theme, setTheme] = useState<"paper" | "blue">("paper");
   const [fontError, setFontError] = useState(false);
   const [font, setFont] = useState<SkTypeface>();
@@ -180,7 +181,11 @@ function ReceiptPreview({ data }: { data: ReceiptData }) {
               borderRadius: space.sm,
             }}
           />
-          {busy ? (
+          {demo ? (
+            <Text accessibilityLiveRegion="polite" style={s.muted}>
+              {demoReceiptNotice}
+            </Text>
+          ) : busy ? (
             <ActivityIndicator
               color={color.accent}
               accessibilityLabel="영수증 내보내는 중"

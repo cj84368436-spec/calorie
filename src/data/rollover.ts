@@ -5,7 +5,6 @@ import {
   defaultNotificationPreferences,
   type NotificationPreferences,
 } from "../notifications/plan";
-import { stepsKcal } from "./calc";
 import type { Workout } from "./met";
 import type { StepSnapshot } from "../health/types";
 
@@ -26,7 +25,6 @@ export type DayLog = StepSnapshot & {
   items: Item[];
   workouts: Session[];
   healthArchived?: true;
-  onboardingSeedSteps?: number;
   completionUid?: string;
   selected?: string;
   carried: boolean;
@@ -157,26 +155,6 @@ export function settle(
     percent: total > 0 ? Math.min(100, (100 * burnKcal) / total) : 0,
   };
 }
-export function seedOnboarding(
-  day: DayLog,
-  kcal: number,
-  weight: number,
-  at: number,
-): DayLog {
-  if (day.onboardingSeedSteps !== undefined) return day;
-  const workoutKcal = day.workouts.reduce(
-    (sum, workout) => sum + workout.kcal,
-    0,
-  );
-  const seed = Math.round(
-    Math.max(0, kcal * 0.4 - workoutKcal) / stepsKcal(1, weight),
-  );
-  // 실제 걸음 스냅샷은 보존하고, 첫날 소각 계산에만 시드 하한을 적용한다.
-  return day.burnKcal < kcal * 0.4
-    ? { ...day, onboardingSeedSteps: seed, changedAt: at, cadence: 100 }
-    : { ...day, onboardingSeedSteps: seed };
-}
-
 function uniqueUnfinished(rows: Book["unfinished"]) {
   return [...new Map(rows.map((row) => [row.uid, row])).values()];
 }

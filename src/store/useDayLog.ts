@@ -9,7 +9,6 @@ import {
   emptyBook,
   updateDay,
   discardItem,
-  seedOnboarding,
   type Book,
   type DayLog,
   type Settings,
@@ -23,7 +22,7 @@ import { readHealth } from "../health";
 import { getAccess, initBilling, subscribeBilling } from "../billing";
 import { publishWidget } from "../widgets";
 import { syncNotifications } from "../notifications/local";
-import { demoBook } from "./demo";
+import { demoBook, demoBookFor } from "./demo";
 import { load, save } from "./storage";
 
 let book = emptyBook();
@@ -110,7 +109,13 @@ export function eraseRecords() {
   commit(advance(emptyBook(), new Date(), true, getAccess().pro));
 }
 export function tick() {
-  if (ready) commit(advance(book, new Date(), false, getAccess().pro));
+  if (!ready) return;
+  // 데모는 실제 기록을 이월하지 않고 그날의 샘플로 다시 시작한다.
+  if (realBeforeDemo) {
+    commit(demoBookFor(book), false);
+    return;
+  }
+  commit(advance(book, new Date(), false, getAccess().pro));
 }
 function activityChanged(day: DayLog, value: StepSnapshot) {
   return (Object.keys(value) as (keyof StepSnapshot)[]).some(
@@ -177,8 +182,9 @@ export function setDemo(enabled: boolean) {
   if (enabled === !!realBeforeDemo) return;
   if (enabled) {
     tick();
+    // 실제 기록은 메모리에만 붙잡아 두고 저장하지 않는다.
     realBeforeDemo = book;
-    commit(demoBook(book), false);
+    commit(demoBook(new Date()), false);
     refreshSurfaces();
   } else if (realBeforeDemo) {
     const real = realBeforeDemo;
@@ -212,9 +218,7 @@ export function addFood(food: Food, qty: number, onboarding = false) {
   const at = Date.now();
   editDay(
     (d) => ({
-      ...(onboarding
-        ? seedOnboarding(d, food.kcal * qty, book.settings.weight, at)
-        : d),
+      ...d,
       items: [
         ...d.items,
         {

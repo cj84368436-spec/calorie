@@ -3,7 +3,6 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   settle,
-  seedOnboarding,
   advance,
   discardItem,
   emptyBook,
@@ -117,39 +116,16 @@ test("이전 기록의 완료 음식은 복원하고 미완 중복은 제거한�
   );
   assert.deepEqual(restoreBook(restored), restored);
 });
-test("온보딩 시드를 복원한 뒤 0보·적은 걸음·많은 걸음을 폴링해도 중복 합산하지 않는다", () => {
-  for (const weight of [65, 70]) {
-    const day = emptyBook(date).days[date];
-    const food = { ...item("1", 0, 0), kcal: 240, original: 240 };
-    const seeded = seedOnboarding({ ...day, items: [food] }, 240, weight, 100);
-    assert.equal(seeded.steps, 0);
-    assert.equal(
-      seeded.onboardingSeedSteps,
-      Math.round(96 / ((0.04 * weight) / 70)),
-    );
-    assert.equal(seedOnboarding(seeded, 240, weight, 200), seeded);
-    const restored = JSON.parse(JSON.stringify(seeded));
-    for (const steps of [0, 1000, 5000]) {
-      const polled = settle({ ...restored, steps }, weight);
-      assert.equal(polled.steps, steps);
-      assert.equal(
-        Math.round(polled.percent),
-        steps < 5000
-          ? 40
-          : Math.round(((5000 * 0.04 * weight) / 70 / 240) * 100),
-      );
-    }
-  }
-});
-test("온보딩 시드는 다음 날 걸음이나 소각량으로 이월되지 않는다", () => {
+test("온보딩에서 고른 음식은 가상의 걸음 없이 실제 접시에만 들어간다", () => {
   const book = emptyBook(date);
-  const day = seedOnboarding(
-    { ...book.days[date], items: [item("1", 0, 0)] },
-    100,
-    65,
-    100,
+  book.settings.weight = 65;
+  const food = { ...item("1", 0, 0), kcal: 240, original: 240 };
+  const next = updateDay(book, { ...book.days[date], items: [food] }, 100);
+  assert.equal(next.days[date].steps, 0);
+  assert.equal(next.days[date].burnKcal, 0);
+  assert.equal(next.days[date].percent, 0);
+  assert.deepEqual(
+    next.days[date].items.map((i) => i.burned),
+    [0],
   );
-  const next = advance(updateDay(book, day, 100), new Date(2026, 11, 1, 6));
-  assert.equal(next.days[next.date].onboardingSeedSteps, undefined);
-  assert.equal(next.days[next.date].burnKcal, 0);
 });

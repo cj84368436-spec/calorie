@@ -145,11 +145,5 @@ export function activityKcal(day: DayLog, kg: number) {
   const legacy = !day.healthMinutes
     ? stepsKcal(day.steps, kg, day.runningSteps)
     : 0;
-  const stepTotal =
-    legacy + steps.reduce((n, s) => n + (s.end - s.start) * s.rate, 0);
-  return (
-    sum +
-    legacy +
-    Math.max(0, stepsKcal(day.onboardingSeedSteps ?? 0, kg) - stepTotal)
-  );
+  return sum + legacy;
 }

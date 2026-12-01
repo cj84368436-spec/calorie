@@ -10,7 +10,9 @@ import {
   pollSteps,
   eraseRecords,
 } from "../src/store/useDayLog";
-import { setBillingMock } from "../src/billing";
+import { setBillingMock, openBillingLegalLink } from "../src/billing";
+import { demoSteps } from "../src/store/demo";
+import { demoBadge, demoDetail, safetyNotice } from "../src/legal/notices";
 import { usePro } from "../src/store/usePro";
 import { requestHealthPermission } from "../src/health";
 import { NotificationSettings } from "../src/ui/NotificationSettings";
@@ -114,6 +116,14 @@ export default function Settings() {
                   }}
                 />
               )}
+              <Button
+                label="건강 데이터 개인정보 안내"
+                onPress={() => {
+                  void openBillingLegalLink("privacy").then((ok) => {
+                    if (!ok) Alert.alert("개인정보 처리방침 링크를 열지 못했어");
+                  });
+                }}
+              />
             </View>
             <NotificationSettings />
             <View style={s.block}>
@@ -176,14 +186,13 @@ export default function Settings() {
             value={prefs.demo}
             set={(v) => {
               setDemo(v);
-              count(String(Math.max(day.steps, day.onboardingSeedSteps ?? 0)));
+              count(String(v ? demoSteps : day.steps));
             }}
           />
           {prefs.demo && (
             <>
-              <Text style={s.muted}>
-                데모를 끄면 원래 접시와 걸음으로 돌아가.
-              </Text>
+              <Text style={s.tag}>{demoBadge}</Text>
+              <Text style={s.muted}>{demoDetail}</Text>
               <Text style={s.muted}>
                 오늘 누적 걸음 · 현재 {day.steps.toLocaleString()}보
               </Text>
@@ -236,6 +245,32 @@ export default function Settings() {
             }
           />
         )}
+        <View style={s.block}>
+          <Text style={s.head}>약관과 방침</Text>
+          <Button
+            label="이용약관"
+            onPress={() => {
+              void openBillingLegalLink("terms").then((ok) => {
+                if (!ok) Alert.alert("이용약관 링크를 열지 못했어");
+              });
+            }}
+          />
+          <Button
+            label="개인정보 처리방침"
+            onPress={() => {
+              void openBillingLegalLink("privacy").then((ok) => {
+                if (!ok) Alert.alert("개인정보 처리방침 링크를 열지 못했어");
+              });
+            }}
+          />
+          <Button
+            label="오픈소스 라이선스"
+            onPress={() => router.push("/licenses")}
+          />
+        </View>
+        <View style={[s.block, { backgroundColor: color.paper }]}>
+          <Text style={s.small}>{safetyNotice}</Text>
+        </View>
       </ScrollView>
     </Page>
   );

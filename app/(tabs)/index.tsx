@@ -33,6 +33,7 @@ import { Gauge } from "../../src/ui/Gauge";
 import { Tag } from "../../src/ui/Tag";
 import { useStageVisible } from "../../src/ui/useStageVisible";
 import { color, size, space, styles as s } from "../../src/ui/theme";
+import { demoBadge } from "../../src/legal/notices";
 
 const icons = {
   walk: Footprints,
@@ -180,7 +181,7 @@ export default function Main() {
         </View>
         <View style={s.row}>
           {book.settings.demo && (
-            <Button label="데모" onPress={() => setDemoOpen(true)} />
+            <Button label="데모 걸음" onPress={() => setDemoOpen(true)} />
           )}
           <Pressable
             accessibilityLabel="설정"
@@ -191,6 +192,27 @@ export default function Main() {
           </Pressable>
         </View>
       </View>
+      {book.settings.demo && (
+        <View
+          accessibilityRole="alert"
+          style={[
+            s.body,
+            {
+              flexDirection: "row",
+              alignItems: "center",
+              gap: space.xs,
+              backgroundColor: color.pale,
+              paddingVertical: space.xs,
+              borderTopWidth: 1,
+              borderBottomWidth: 1,
+              borderColor: color.line,
+            },
+          ]}
+        >
+          <Text style={s.tag}>{demoBadge}</Text>
+          <Text style={s.small}>실제 기록에 저장되지 않아요</Text>
+        </View>
+      )}
       <ScrollView
         style={{ flex: 1 }}
         onLayout={({ nativeEvent }) =>

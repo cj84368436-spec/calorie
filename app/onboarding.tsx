@@ -8,6 +8,7 @@ import { BurnStage } from "../src/burn/BurnStage";
 import { FoodGrid } from "../src/ui/FoodGrid";
 import { Button, Page } from "../src/ui/Controls";
 import { Gauge } from "../src/ui/Gauge";
+import { onboardingDemoNotice, safetyNotice } from "../src/legal/notices";
 import { useStageVisible } from "../src/ui/useStageVisible";
 import { size, space, styles as s } from "../src/ui/theme";
 export default function Onboarding() {
@@ -48,7 +49,7 @@ export default function Onboarding() {
           {food ? "오늘의 첫 소각" : "오늘 뭐 먹었어?"}
         </Text>
         <Text style={s.muted}>
-          {food ? "시연 걸음이 오늘 기록에 반영돼" : "먹은 거 하나 골라봐."}
+          {food ? onboardingDemoNotice : "먹은 거 하나 골라봐."}
         </Text>
       </View>
       {food ? (
@@ -86,6 +87,9 @@ export default function Onboarding() {
           )}
         </>
       )}
+      <View style={[s.body, { paddingBottom: space.lg }]}>
+        <Text style={s.small}>{safetyNotice}</Text>
+      </View>
     </Page>
   );
 }

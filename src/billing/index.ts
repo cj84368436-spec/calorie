@@ -20,6 +20,7 @@ import {
   type PlanId,
   type PurchaseOutcome,
 } from "./model";
+import { legalUrlFor } from "../legal/links";
 
 type BillingSnapshot = Access & {
   mode: "store" | "mock";
@@ -370,14 +371,8 @@ export async function openSubscriptionManagement() {
 }
 
 export async function openBillingLegalLink(kind: "terms" | "privacy") {
-  const url = (
-    kind === "terms"
-      ? process.env.EXPO_PUBLIC_TERMS_URL
-      : process.env.EXPO_PUBLIC_PRIVACY_URL
-  )?.trim();
-  if (!url?.startsWith("https://")) return false;
   try {
-    await Linking.openURL(url);
+    await Linking.openURL(legalUrlFor(kind));
     return true;
   } catch {
     return false;

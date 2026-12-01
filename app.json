@@ -40,6 +40,7 @@
           }
         }
       ],
+      "./plugins/withHealthPrivacy",
       "react-native-health-connect",
       [
         "@kingstinct/react-native-healthkit",
