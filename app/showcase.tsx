@@ -13,6 +13,7 @@ import { usePro } from "../src/store/usePro";
 import { foodById } from "../src/data/foods";
 import { useDayLog } from "../src/store/useDayLog";
 import { Button, Page } from "../src/ui/Controls";
+import { Mascot } from "../src/ui/Mascot";
 import { color, size, space, styles as s } from "../src/ui/theme";
 
 export default function Showcase() {
@@ -114,6 +115,7 @@ export default function Showcase() {
         }
         ListEmptyComponent={
           <View style={s.block}>
+            <Mascot name="pizza" size={132} style={{ alignSelf: "center" }} />
             <Text style={s.tag}>아직 재가 없어. 오늘 하나 태워봐</Text>
             <Button
               primary

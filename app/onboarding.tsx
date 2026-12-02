@@ -7,6 +7,7 @@ import { addFood, setSettings } from "../src/store/useDayLog";
 import { BurnStage } from "../src/burn/BurnStage";
 import { FoodGrid } from "../src/ui/FoodGrid";
 import { Button, Page } from "../src/ui/Controls";
+import { Mascot } from "../src/ui/Mascot";
 import { Gauge } from "../src/ui/Gauge";
 import { onboardingDemoNotice, safetyNotice } from "../src/legal/notices";
 import { useStageVisible } from "../src/ui/useStageVisible";
@@ -44,13 +45,26 @@ export default function Onboarding() {
           }}
         />
       </View>
-      <View style={[s.body, { paddingVertical: space.lg }]}>
-        <Text style={s.title}>
-          {food ? "오늘의 첫 소각" : "오늘 뭐 먹었어?"}
-        </Text>
-        <Text style={s.muted}>
-          {food ? onboardingDemoNotice : "먹은 거 하나 골라봐."}
-        </Text>
+      <View
+        style={[
+          s.body,
+          {
+            paddingVertical: space.lg,
+            flexDirection: "row",
+            alignItems: "center",
+            gap: space.md,
+          },
+        ]}
+      >
+        <View style={{ flex: 1, gap: space.tiny }}>
+          <Text style={s.title}>
+            {food ? "오늘의 첫 소각" : "오늘 뭐 먹었어?"}
+          </Text>
+          <Text style={s.muted}>
+            {food ? onboardingDemoNotice : "먹은 거 하나 골라봐."}
+          </Text>
+        </View>
+        {!food && <Mascot name="burger" size={84} />}
       </View>
       {food ? (
         <View style={s.body}>

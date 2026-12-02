@@ -29,6 +29,7 @@ import { flameState } from "../../src/health/cadence";
 import { choose, discard, inject, workout } from "../../src/store/useDayLog";
 import { usePlate, progress } from "../../src/store/usePlate";
 import { Button, Page, Sheet } from "../../src/ui/Controls";
+import { Mascot } from "../../src/ui/Mascot";
 import { Gauge } from "../../src/ui/Gauge";
 import { Tag } from "../../src/ui/Tag";
 import { useStageVisible } from "../../src/ui/useStageVisible";
@@ -464,17 +465,24 @@ export default function Main() {
         open={!!type}
         close={() => select(undefined)}
       >
-        {type &&
-          durations[type].map((min) => (
-            <Button
-              key={min}
-              label={min + "분"}
-              onPress={() => {
-                workout(type, min);
-                select(undefined);
-              }}
-            />
-          ))}
+        {type && (
+          <>
+            <View style={[s.row, { gap: space.sm }]}>
+              <Mascot name="chicken" size={54} />
+              <Text style={s.muted}>몇 분 할래?</Text>
+            </View>
+            {durations[type].map((min) => (
+              <Button
+                key={min}
+                label={min + "분"}
+                onPress={() => {
+                  workout(type, min);
+                  select(undefined);
+                }}
+              />
+            ))}
+          </>
+        )}
       </Sheet>
     </Page>
   );

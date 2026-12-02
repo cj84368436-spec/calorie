@@ -23,6 +23,7 @@ import {
 } from "../src/billing/model";
 import { usePro } from "../src/store/usePro";
 import { Button, Page } from "../src/ui/Controls";
+import { Mascot } from "../src/ui/Mascot";
 import { color, space, styles as s } from "../src/ui/theme";
 
 const product: Record<PlanId, { title: string; period: string }> = {
@@ -121,12 +122,18 @@ export default function Paywall() {
           <Text style={s.muted}>개발용 모의 결제</Text>
         )}
         <View style={s.block}>
-          <Text accessibilityRole="header" style={s.head}>
-            Pro 구독
-          </Text>
-          <Text style={s.text}>
-            장기 기록, 접시 위젯, 소각 영수증과 꾸미기 테마를 이용할 수 있어요.
-          </Text>
+          <View style={[s.row, { gap: space.sm }]}>
+            <Mascot name="burger" size={60} />
+            <View style={{ flex: 1, gap: space.tiny }}>
+              <Text accessibilityRole="header" style={s.head}>
+                Pro 구독
+              </Text>
+              <Text style={s.text}>
+                장기 기록, 접시 위젯, 소각 영수증과 꾸미기 테마를 이용할 수
+                있어요.
+              </Text>
+            </View>
+          </View>
           {purchaseCard("monthly")}
           {purchaseCard("yearly")}
           <Text style={s.muted}>

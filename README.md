@@ -12,6 +12,10 @@ npx tsc --noEmit
 npx expo export --platform ios
 ```
 
+## 아이콘과 마스코트
+
+`assets/icon.png`(1024×1024, iOS·Android 공통)는 덤벨을 든 버거 마스코트이고, Android 적응형 아이콘은 `assets/adaptive-icon.png`를 전경으로, 배경색 `#71BBDF`를 씁니다(`app.json`의 `android.adaptiveIcon`). 마스코트 세 종은 `assets/mascots/`에 두고 `src/ui/Mascot.tsx`가 원본 배경색이 이어지는 둥근 배지로 그립니다 — 버거는 온보딩 첫 화면과 페이월 Pro 구독 카드, 피자는 소각 진열장의 빈 상태, 치킨은 운동 시간 시트에 들어갑니다. 원본 일러스트는 오른쪽 아래 생성 도구 워터마크를 지운 뒤 잘라 썼습니다.
+
 ## 결제 설정
 
 `.env.example`의 변수를 로컬 또는 EAS 빌드 환경에 설정합니다. RevenueCat의 iOS·Android **공개 SDK 키**를 사용합니다. 페이월의 이용약관과 개인정보처리방침 링크는 `EXPO_PUBLIC_TERMS_URL`·`EXPO_PUBLIC_PRIVACY_URL`이 유효한 `https://` 주소일 때 그 주소를 쓰고, 비어 있으면 `docs/`의 GitHub Pages 주소(`https://cj84368436-spec.github.io/calorie/…`)로 대체합니다(`src/legal/links.ts`).
