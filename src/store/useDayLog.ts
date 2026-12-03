@@ -9,6 +9,7 @@ import {
   emptyBook,
   updateDay,
   discardItem,
+  correctPlateEntry,
   removeWorkout,
   type Book,
   type DayLog,
@@ -227,7 +228,9 @@ export function addFood(food: Food, qty: number, onboarding = false) {
 }
 export function setManualSteps(steps: number) {
   if (!Number.isSafeInteger(steps) || steps < 0) return;
-  editDay((day) => ({ ...day, manualSteps: steps }));
+  editDay((day) => ({ ...day, manualSteps: steps }), {
+    settings: { ...book.settings, hasEnteredSteps: true },
+  });
 }
 
 export function inject(steps: number, cadence: number) {
@@ -289,6 +292,10 @@ export function undoWorkout(id: string) {
 }
 export function choose(uid: string) {
   editDay((d) => ({ ...d, selected: uid }));
+}
+export function correctFood(uid: string, kcal: number | null) {
+  tick();
+  commit(correctPlateEntry(book, uid, kcal, Date.now()));
 }
 export function discard(uid: string) {
   tick();

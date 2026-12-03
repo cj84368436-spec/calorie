@@ -1,7 +1,6 @@
 // 오늘의 접시, 전체 소각 게이지와 운동 기록을 한 화면에서 조작한다.
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  Platform,
   Pressable,
   ScrollView,
   Text,
@@ -30,8 +29,6 @@ import { getHealthStatus, type HealthStatus } from "../../src/health";
 import { healthConnection } from "../../src/health/connection";
 import { flameState } from "../../src/health/cadence";
 import {
-  choose,
-  discard,
   inject,
   setSettings,
   undoWorkout,
@@ -39,6 +36,8 @@ import {
 } from "../../src/store/useDayLog";
 import { usePlate, progress } from "../../src/store/usePlate";
 import { Button, Page, Sheet } from "../../src/ui/Controls";
+import { TodayPlateSheet } from "../../src/ui/TodayPlateSheet";
+import { widgetHelp, WidgetGuide } from "../../src/ui/WidgetGuide";
 import { Gauge } from "../../src/ui/Gauge";
 import { Tag } from "../../src/ui/Tag";
 import { useStageVisible } from "../../src/ui/useStageVisible";
@@ -51,17 +50,6 @@ const icons = {
   stairs: ChartNoAxesColumnIncreasing,
   strength: Dumbbell,
 };
-const widgetHelp = Platform.select({
-  ios: {
-    title: "잠금화면에 오늘 접시 띄우기",
-    text: "잠금화면을 길게 눌러 ‘사용자화’를 탭해요. ‘잠금화면’에서 ‘위젯 추가’를 탭하고 ‘오늘의 접시’를 골라요.",
-  },
-  android: {
-    title: "홈 화면에 오늘 접시 띄우기",
-    text: "홈 화면의 빈 곳을 길게 눌러 ‘위젯’을 열어요. ‘오늘의 접시’를 찾아 홈 화면에 추가해요.",
-  },
-});
-
 type UndoEntry = { id: string; label: string; expiresAt: number };
 
 export default function Main() {
@@ -252,6 +240,7 @@ export default function Main() {
         : `${steps.toLocaleString()}보 남음`;
   const needsHealth =
     !book.settings.demo &&
+    !book.settings.hasEnteredSteps &&
     !healthConnection(!!book.settings.healthEnabled, healthStatus, day)
       .connected;
   const hint = needsHealth
@@ -259,12 +248,16 @@ export default function Main() {
     : dateNotice
       ? "새로운 날이 시작됐어요"
       : current?.days && pending.length
-        ? current.days >= 3
-          ? "오래 남은 음식은 접시 목록에서 비울 수 있어요"
-          : "이전에 남은 음식부터 태워요"
-        : total > 0 && pct < 100 && !unknownCalories
-          ? `산책 약 ${walk}분 · 체중 ${kg}kg 기준`
-          : undefined;
+        ? current.days === 1
+          ? "밤새 조금 탔어요"
+          : current.days === 2
+            ? "이틀째 접시를 지키고 있어요"
+            : "오래 남은 음식은 접시 목록에서 비울 수 있어요"
+        : total > 0 && total <= 10 && !unknownCalories
+          ? "이건 안 태워도 돼요"
+          : total > 0 && pct < 100 && !unknownCalories
+            ? `산책 약 ${walk}분 · 체중 ${kg}kg 기준`
+            : undefined;
   const label = `${currentFood?.name ?? "접시"}, ${pct}퍼센트 태우기, ${remaining}`;
   return (
     <Page>
@@ -275,7 +268,7 @@ export default function Main() {
           <Text style={s.muted}>
             {Number(day.date.slice(5, 7))}월 {Number(day.date.slice(8))}일
           </Text>
-          {!book.settings.demo && (
+          {!book.settings.demo && streak >= 1 && (
             <Text style={s.buttonText}>연속 {streak}일</Text>
           )}
         </View>
@@ -365,7 +358,7 @@ export default function Main() {
               <Text style={s.buttonText}>
                 {pending.length > 3
                   ? "+" + (pending.length - 3) + "개 더"
-                  : "접시 " + pending.length}
+                  : "접시 " + items.length}
               </Text>
             </Pressable>
           </View>
@@ -538,42 +531,7 @@ export default function Main() {
           }}
         />
       </Sheet>
-      <Sheet
-        reducedMotion={reduced}
-        open={list}
-        title="접시 목록"
-        close={() => open(false)}
-      >
-        {items.length === 0 && (
-          <Text style={s.muted}>아직 담은 음식이 없어요.</Text>
-        )}
-        {items.map((i) => (
-          <View key={i.uid} style={s.block}>
-            <View style={s.spread}>
-              <Text style={s.buttonText}>
-                {foodById(i.foodId).name} × {i.qty}
-              </Text>
-              <Text style={s.muted}>
-                {foodById(i.foodId).kcal === null
-                  ? "칼로리 확인 필요"
-                  : Math.round(progress(i) * 100) + "%"}
-              </Text>
-            </View>
-            {i.burned < i.kcal && (
-              <Button
-                label="먼저 태우기"
-                onPress={() => {
-                  choose(i.uid);
-                  open(false);
-                }}
-              />
-            )}
-            {i.days >= 3 && i.burned < i.kcal && (
-              <Button label="접시에서 빼기" onPress={() => discard(i.uid)} />
-            )}
-          </View>
-        ))}
-      </Sheet>
+      {list && <TodayPlateSheet reducedMotion={reduced} close={() => open(false)} />}
       <Sheet
         reducedMotion={reduced}
         title={type ? labels[type] + " 시간" : ""}
@@ -604,17 +562,7 @@ export default function Main() {
           </>
         )}
       </Sheet>
-      {widgetHelp && (
-        <Sheet
-          reducedMotion={reduced}
-          title={widgetHelp.title}
-          open={widgetOpen && visible}
-          close={() => setWidgetOpen(false)}
-        >
-          <Text style={s.text}>{widgetHelp.text}</Text>
-          <Button label="확인" primary onPress={() => setWidgetOpen(false)} />
-        </Sheet>
-      )}
+      <WidgetGuide reducedMotion={reduced} open={widgetOpen && visible} close={() => setWidgetOpen(false)} />
     </Page>
   );
 }

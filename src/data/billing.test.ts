@@ -5,6 +5,7 @@ import {
   readAccess,
   entitlementFor,
   hasSevenDayTrial,
+  iosAnnualOffer,
   purchaseError,
 } from "../billing/model";
 
@@ -38,4 +39,14 @@ test("store cancellation, pending and previous purchases receive distinct outcom
   assert.equal(purchaseError({ code: "20" }), "pending");
   assert.equal(purchaseError({ code: "6" }), "restore-required");
   assert.equal(purchaseError({ code: "2" }), "failed");
+});
+
+test("iOS 연간 체험 조회 실패 시 일반 연간 상품으로 표시한다", async () => {
+  const intro = { price: 0, period: "P1W", cycles: 1 };
+  const unavailable = async () => { throw new Error("Store unavailable"); };
+  assert.deepEqual(await iosAnnualOffer(intro, unavailable), { trial: false });
+  assert.deepEqual(await iosAnnualOffer(intro, async () => false), { trial: false });
+  assert.deepEqual(await iosAnnualOffer(intro, async () => true), { trial: true });
+  assert.deepEqual(await iosAnnualOffer(null, unavailable), { trial: false });
+  assert.equal(await iosAnnualOffer({ ...intro, price: 10 }, unavailable), undefined);
 });

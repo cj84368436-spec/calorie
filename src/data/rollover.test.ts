@@ -5,6 +5,7 @@ import {
   settle,
   advance,
   discardItem,
+  correctPlateEntry,
   emptyBook,
   updateDay,
   totalKcal,
@@ -127,4 +128,67 @@ test("온보딩에서 고른 음식은 가상의 걸음 없이 실제 접시에�
     next.days[date].items.map((i) => i.burned),
     [0],
   );
+});
+
+test("오늘 담은 음식의 총량을 고치면 활동량을 다시 배분하고 진열장을 갱신한다", () => {
+  const custom = { ...item("2", 0, 0), foodId: "custom:50:cookie", qty: 2 };
+  const base = plate([custom, item("1", 0, 0)], 3000);
+  const edited = correctPlateEntry(base, "2", 40, 200);
+  assert.deepEqual(
+    edited.days[date].items.map((i) => i.burned),
+    [40, 80],
+  );
+  assert.deepEqual(edited.showcase, [{ ...base.showcase[0], kcal: 40 }]);
+  assert.equal(edited.days[date].items[0].qty, 2);
+  assert.equal(edited.days[date].items[0].foodId, custom.foodId);
+  const reopened = correctPlateEntry(edited, "2", 140, 300);
+  assert.deepEqual(reopened.completedUids[date], []);
+  assert.deepEqual(reopened.showcase, []);
+  assert.equal(totalKcal(reopened.days[date]), 240);
+  assert.equal(edited.days[date].items[0].original, 40);
+});
+
+test("오늘 완료한 음식도 바로 뺄 수 있고 같은 음식의 다른 접시와 활동량은 남는다", () => {
+  const base = plate([item("1", 0, 0), item("2", 0, 0)], 2500);
+  const day = { ...base.days[date], selected: "2" };
+  const selected = updateDay(base, day, 200);
+  const after = correctPlateEntry(selected, "2", null, 300);
+  assert.equal(after.days[date].selected, undefined);
+  assert.deepEqual(
+    after.days[date].items.map((i) => [i.uid, i.burned]),
+    [["1", 100]],
+  );
+  assert.deepEqual(after.completedUids[date], ["1"]);
+  assert.deepEqual(
+    after.showcase.map((card) => [card.id, card.first]),
+    [["1", true]],
+  );
+  assert.deepEqual(after.unfinished, []);
+  assert.equal(correctPlateEntry(after, "2", null, 400), after);
+  const empty = correctPlateEntry(after, "1", null, 500);
+  assert.equal(empty.days[date].completionUid, undefined);
+  assert.equal(empty.days[date].percent, 0);
+  assert.deepEqual(empty.showcase, []);
+});
+
+test("칼로리 정정은 오늘 담은 한 항목에만 적용하고 잘못된 값은 무시한다", () => {
+  const book = plate([item("1", 0, 0), item("2", 0, 1)], 0);
+  for (const invalid of [0, -1, NaN, Infinity, 50000]) {
+    assert.equal(correctPlateEntry(book, "1", invalid, 200), book);
+  }
+  assert.equal(correctPlateEntry(book, "2", null, 200), book);
+  const edited = correctPlateEntry(book, "1", 1.5, 200);
+  const next = advance(edited, new Date(2026, 11, 1, 6));
+  assert.equal(
+    next.days[next.date].items.find((i) => i.uid === "1")?.kcal,
+    1.5 * 0.9,
+  );
+});
+
+test("이전 버전에서 직접 저장한 0보도 다음 날 안내 설정으로 복원한다", () => {
+  const book = emptyBook(date);
+  book.days[date].manualSteps = 0;
+  const saved = restoreBook(book, new Date(2026, 11, 4));
+  assert.equal(saved.settings.hasEnteredSteps, true);
+  assert.equal(saved.days[date].manualSteps, undefined);
 });

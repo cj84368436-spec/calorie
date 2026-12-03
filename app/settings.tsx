@@ -23,6 +23,7 @@ import { demoBadge, demoDetail, safetyNotice } from "../src/legal/notices";
 import { usePro } from "../src/store/usePro";
 import { getHealthStatus, type HealthStatus } from "../src/health";
 import { connectHealth, healthConnection } from "../src/ui/healthConnection";
+import { WidgetGuide, widgetHelp } from "../src/ui/WidgetGuide";
 import { ManualSteps } from "../src/ui/ManualSteps";
 import { NotificationSettings } from "../src/ui/NotificationSettings";
 import { Button, Page } from "../src/ui/Controls";
@@ -49,6 +50,7 @@ function Toggle({
   );
 }
 export default function Settings() {
+  const [widgetOpen, setWidgetOpen] = useState(false);
   const billing = usePro();
   const book = useDayLog();
   const prefs = book.settings;
@@ -211,6 +213,7 @@ export default function Settings() {
           />
         </View>
         <View style={s.block}>
+          {widgetHelp && <Button label="위젯 추가 방법" onPress={() => setWidgetOpen(true)} />}
           <Toggle
             label="애니메이션 줄이기"
             value={prefs.reduceMotion}
@@ -320,6 +323,7 @@ export default function Settings() {
           <Text style={s.small}>{safetyNotice}</Text>
         </View>
       </ScrollView>
+      <WidgetGuide open={widgetOpen} close={() => setWidgetOpen(false)} reducedMotion={prefs.reduceMotion} />
     </Page>
   );
 }

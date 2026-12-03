@@ -37,9 +37,9 @@ export default function Onboarding() {
     requestError || !connection.connected || (status === "unknown" && !day.steps);
 
   async function pick(choice: Food) {
-    if (requesting.current) return;
-    requesting.current = true;
     setFood(choice);
+    if (requesting.current || status || requestError) return;
+    requesting.current = true;
     try {
       setStatus(await connectHealth());
     } catch {
@@ -59,7 +59,11 @@ export default function Onboarding() {
     <Page>
       <View style={s.bar}>
         <Text style={s.head}>칼로리</Text>
-        {!food && <Button label="나중에 하기" onPress={finish} />}
+        {food ? (
+          <Button label="음식 다시 고르기" onPress={() => setFood(undefined)} />
+        ) : (
+          <Button label="나중에 하기" onPress={finish} />
+        )}
       </View>
       {!food ? (
         <>

@@ -38,6 +38,19 @@ export function hasSevenDayTrial(
   );
 }
 
+export async function iosAnnualOffer(
+  intro: { price: number; period: string; cycles: number } | null | undefined,
+  isEligible: () => Promise<boolean>,
+): Promise<{ trial: boolean } | undefined> {
+  if (!intro) return { trial: false };
+  if (!hasSevenDayTrial(true, intro.price, intro.period, intro.cycles)) return undefined;
+  try {
+    return { trial: await isEligible() };
+  } catch {
+    return { trial: false };
+  }
+}
+
 export type PurchaseOutcome =
   "completed" | "cancelled" | "pending" | "restore-required" | "failed";
 

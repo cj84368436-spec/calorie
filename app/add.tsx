@@ -11,6 +11,7 @@ import {
 } from "../src/data/foods";
 import { addFood, setSettings, useDayLog } from "../src/store/useDayLog";
 import { Button, Page, Sheet } from "../src/ui/Controls";
+import { TodayPlateSheet } from "../src/ui/TodayPlateSheet";
 import { FoodGrid } from "../src/ui/FoodGrid";
 import { color, space, styles as s } from "../src/ui/theme";
 
@@ -34,6 +35,7 @@ function searchKey(value: string) {
 
 export default function Add() {
   const book = useDayLog();
+  const [plateOpen, setPlateOpen] = useState(false);
   const [view, setView] = useState<ListView>("찾아보기");
   const [category, setCategory] = useState("전체");
   const [query, setQuery] = useState("");
@@ -166,8 +168,12 @@ export default function Add() {
           setFood(item);
         }}
       />
-      <View style={{ paddingHorizontal: space.md, paddingBottom: space.xs }}>
+      <View style={[s.row, { paddingHorizontal: space.md, paddingBottom: space.xs }]}>
+        {book.days[book.date].items.some((item) => !item.discarded) && (
+          <Button wide label="오늘 접시 수정" onPress={() => setPlateOpen(true)} />
+        )}
         <Button
+          wide
           label="음식 직접 입력"
           onPress={() => {
             Keyboard.dismiss();
@@ -178,6 +184,7 @@ export default function Add() {
           }}
         />
       </View>
+      {plateOpen && <TodayPlateSheet close={() => setPlateOpen(false)} reducedMotion={book.settings.reduceMotion} />}
       <Sheet
         title={food?.name ?? ""}
         open={!!food}

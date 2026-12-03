@@ -13,6 +13,7 @@ import {
   emptyAccess,
   entitlementFor,
   hasSevenDayTrial,
+  iosAnnualOffer,
   packageIds,
   purchaseError,
   readAccess,
@@ -111,25 +112,14 @@ async function loadPlans(): Promise<StorePlan[]> {
   const offerings = await Purchases.getOfferings();
   const packages = offerings.current?.availablePackages ?? [];
   const annual = packages.find((pkg) => pkg.identifier === packageIds.yearly);
-  const intro = annual?.product.introPrice;
-  const annualProductId = annual?.product.identifier;
-  const checkIntro =
-    Platform.OS === "ios" &&
-    intro &&
-    hasSevenDayTrial(true, intro.price, intro.period, intro.cycles);
-  const eligibility =
-    checkIntro && annualProductId
-      ? await Purchases.checkTrialOrIntroductoryPriceEligibility([
-          annualProductId,
-        ]).catch(() => null)
-      : null;
-  const annualStatus = annualProductId
-    ? eligibility?.[annualProductId]?.status
+  const annualOffer = Platform.OS === "ios" && annual
+    ? await iosAnnualOffer(annual.product.introPrice, async () => {
+        const productId = annual.product.identifier;
+        const eligibility = await Purchases.checkTrialOrIntroductoryPriceEligibility([productId]);
+        return eligibility?.[productId]?.status ===
+          INTRO_ELIGIBILITY_STATUS.INTRO_ELIGIBILITY_STATUS_ELIGIBLE;
+      })
     : undefined;
-  const trialEligible =
-    annualStatus === INTRO_ELIGIBILITY_STATUS.INTRO_ELIGIBILITY_STATUS_ELIGIBLE;
-  const trialIneligible =
-    annualStatus === INTRO_ELIGIBILITY_STATUS.INTRO_ELIGIBILITY_STATUS_INELIGIBLE;
   return (Object.keys(packageIds) as PlanId[]).flatMap<StorePlan>((id) => {
     const pkg = packages.find((item) => item.identifier === packageIds[id]);
     if (!pkg) return [];
@@ -203,8 +193,7 @@ async function loadPlans(): Promise<StorePlan[]> {
       product.productType === PRODUCT_TYPE.AUTO_RENEWABLE_SUBSCRIPTION ||
       product.productType === PRODUCT_TYPE.UNKNOWN;
     const expectedIntro =
-      !product.introPrice ||
-      (id === "yearly" && checkIntro && (trialEligible || trialIneligible));
+      !product.introPrice || (id === "yearly" && !!annualOffer);
     return expectedType &&
       expectedIntro &&
       !product.installmentsInfo &&
@@ -214,7 +203,7 @@ async function loadPlans(): Promise<StorePlan[]> {
             id,
             pkg,
             price: product.priceString,
-            trial: id === "yearly" && trialEligible,
+            trial: id === "yearly" && annualOffer?.trial === true,
           },
         ]
       : [];

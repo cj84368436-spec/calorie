@@ -41,6 +41,7 @@ export type DayLog = StepSnapshot & {
 export type Settings = {
   notifications: NotificationPreferences;
   healthEnabled?: boolean;
+  hasEnteredSteps?: boolean;
   weight: number;
   demo: boolean;
   widgetPromptSeen?: boolean;
@@ -256,12 +257,78 @@ export function removeWorkout(
       workouts: day.workouts.filter((session) => session.id !== id),
       items: day.items.map((item) => ({
         ...item,
-        burned: previous.get(item.uid) ?? 0,
+        burned: Math.min(item.kcal, previous.get(item.uid) ?? 0),
       })),
     },
     at,
   );
   return { ...next, date: book.date };
+}
+
+// 오늘 입력한 분량의 정정이다. 이월 음식을 비우는 discardItem과 달리 활동량은 다시 배분한다.
+export const maxPlateKcal = 9999 * 5;
+
+export function correctPlateEntry(
+  book: Book,
+  uid: string,
+  kcal: number | null,
+  at: number,
+): Book {
+  const day = book.days[book.date];
+  const item = day.items.find((entry) => entry.uid === uid);
+  if (!item || item.discarded || item.days !== 0) return book;
+  if (
+    kcal !== null &&
+    (!Number.isFinite(kcal) ||
+      kcal <= 0 ||
+      kcal > maxPlateKcal ||
+      kcal === item.kcal)
+  )
+    return book;
+
+  const items =
+    kcal === null
+      ? day.items.filter((entry) => entry.uid !== uid)
+      : day.items.map((entry) =>
+          entry.uid === uid
+            ? {
+                ...entry,
+                original: kcal,
+                kcal,
+                burned: Math.min(entry.burned, kcal),
+              }
+            : entry,
+        );
+  const next = updateDay(
+    book,
+    {
+      ...day,
+      items,
+      selected:
+        kcal === null && day.selected === uid ? undefined : day.selected,
+    },
+    at,
+  );
+
+  if (kcal === null) {
+    next.completedUids[day.date] = next.completedUids[day.date].filter(
+      (id) => id !== uid,
+    );
+  }
+  // 완료한 항목을 정정해도 남은 카드의 완료 시각과 같은 음식의 첫 태우기 표시는 보존한다.
+  let first = true;
+  next.showcase = next.showcase.flatMap((card) => {
+    if (card.foodId !== item.foodId) return [card];
+    if (card.id === uid && kcal === null) return [];
+    const corrected = {
+      ...card,
+      first,
+      kcal: card.id === uid && kcal !== null ? kcal : card.kcal,
+    };
+    first = false;
+    return [corrected];
+  });
+  return next;
 }
 
 export function discardItem(book: Book, uid: string): Book {
@@ -319,6 +386,9 @@ export function compactHealthHistory(book: Book, now = new Date()): Book {
 
 // v1 기록에는 완료 시각이 없어 일자와 음식별 소각량으로 과거 카드를 복원한다.
 export function restoreBook(saved: Book, now = new Date()): Book {
+  const hasEnteredSteps =
+    saved.settings.hasEnteredSteps ??
+    Object.values(saved.days).some((day) => day.manualSteps !== undefined);
   saved = compactHealthHistory(saved, now);
   const completedUids = saved.completedUids ?? {};
   if (!saved.completedUids) {
@@ -338,6 +408,7 @@ export function restoreBook(saved: Book, now = new Date()): Book {
     lastMinutes: { ...defaultMinutes, ...saved.lastMinutes },
     settings: {
       ...saved.settings,
+      ...(hasEnteredSteps && { hasEnteredSteps: true }),
       widgetPromptSeen:
         saved.settings.widgetPromptSeen ??
         Object.values(completedUids).some((ids) => ids.length > 0),
