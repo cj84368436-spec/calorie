@@ -4,6 +4,7 @@ import Purchases, {
   INTRO_ELIGIBILITY_STATUS,
   PRODUCT_CATEGORY,
   PRODUCT_TYPE,
+  RECURRENCE_MODE,
   type CustomerInfo,
   type PurchasesPackage,
   type SubscriptionOption,
@@ -33,8 +34,8 @@ type BillingSnapshot = Access & {
 
 type StorePlan = Plan & { pkg: PurchasesPackage; option?: SubscriptionOption };
 const mockPlans: Plan[] = [
-  { id: "monthly", price: "₩4,900", trial: true },
-  { id: "yearly", price: "₩39,000", trial: false },
+  { id: "monthly", price: "₩4,900", trial: false },
+  { id: "yearly", price: "₩19,900", trial: true },
   { id: "receipt", price: "₩1,900", trial: false },
 ];
 
@@ -109,23 +110,26 @@ function applyCustomerInfo(info: CustomerInfo) {
 async function loadPlans(): Promise<StorePlan[]> {
   const offerings = await Purchases.getOfferings();
   const packages = offerings.current?.availablePackages ?? [];
-  const monthly = packages.find((pkg) => pkg.identifier === packageIds.monthly);
-  const intro = monthly?.product.introPrice;
+  const annual = packages.find((pkg) => pkg.identifier === packageIds.yearly);
+  const intro = annual?.product.introPrice;
+  const annualProductId = annual?.product.identifier;
   const checkIntro =
     Platform.OS === "ios" &&
-    monthly &&
     intro &&
     hasSevenDayTrial(true, intro.price, intro.period, intro.cycles);
-  let eligible = false;
-  if (checkIntro) {
-    const identifier = monthly.product.identifier;
-    const result = await Purchases.checkTrialOrIntroductoryPriceEligibility([
-      identifier,
-    ]).catch(() => null);
-    eligible =
-      result?.[identifier]?.status ===
-      INTRO_ELIGIBILITY_STATUS.INTRO_ELIGIBILITY_STATUS_ELIGIBLE;
-  }
+  const eligibility =
+    checkIntro && annualProductId
+      ? await Purchases.checkTrialOrIntroductoryPriceEligibility([
+          annualProductId,
+        ]).catch(() => null)
+      : null;
+  const annualStatus = annualProductId
+    ? eligibility?.[annualProductId]?.status
+    : undefined;
+  const trialEligible =
+    annualStatus === INTRO_ELIGIBILITY_STATUS.INTRO_ELIGIBILITY_STATUS_ELIGIBLE;
+  const trialIneligible =
+    annualStatus === INTRO_ELIGIBILITY_STATUS.INTRO_ELIGIBILITY_STATUS_INELIGIBLE;
   return (Object.keys(packageIds) as PlanId[]).flatMap<StorePlan>((id) => {
     const pkg = packages.find((item) => item.identifier === packageIds[id]);
     if (!pkg) return [];
@@ -153,10 +157,11 @@ async function loadPlans(): Promise<StorePlan[]> {
           option.isBasePlan &&
           !option.isPrepaid &&
           !option.installmentsInfo &&
-          option.fullPricePhase?.billingPeriod.iso8601 === period,
+          option.fullPricePhase?.billingPeriod.iso8601 === period &&
+          option.fullPricePhase.recurrenceMode === RECURRENCE_MODE.INFINITE_RECURRING,
       );
       const trial =
-        id === "monthly"
+        id === "yearly"
           ? options.find((option) => {
               const free = option.freePhase;
               return (
@@ -167,14 +172,22 @@ async function loadPlans(): Promise<StorePlan[]> {
                 !option.isPrepaid &&
                 !option.installmentsInfo &&
                 option.pricingPhases.length === 2 &&
-                option.fullPricePhase?.price.amountMicros ===
+                option.fullPricePhase?.billingPeriod.iso8601 === period &&
+                option.fullPricePhase.recurrenceMode ===
+                  RECURRENCE_MODE.INFINITE_RECURRING &&
+                option.fullPricePhase.price.amountMicros ===
                   base.fullPricePhase?.price.amountMicros &&
+                option.fullPricePhase.price.currencyCode ===
+                  base.fullPricePhase?.price.currencyCode &&
                 free &&
+                free.recurrenceMode !== RECURRENCE_MODE.INFINITE_RECURRING &&
                 hasSevenDayTrial(
                   true,
                   free.price.amountMicros,
                   free.billingPeriod.iso8601,
-                  free.billingCycleCount ?? 1,
+                  free.recurrenceMode === RECURRENCE_MODE.NON_RECURRING
+                    ? 1
+                    : (free.billingCycleCount ?? 0),
                 )
               );
             })
@@ -190,7 +203,8 @@ async function loadPlans(): Promise<StorePlan[]> {
       product.productType === PRODUCT_TYPE.AUTO_RENEWABLE_SUBSCRIPTION ||
       product.productType === PRODUCT_TYPE.UNKNOWN;
     const expectedIntro =
-      !product.introPrice || (id === "monthly" && checkIntro);
+      !product.introPrice ||
+      (id === "yearly" && checkIntro && (trialEligible || trialIneligible));
     return expectedType &&
       expectedIntro &&
       !product.installmentsInfo &&
@@ -200,7 +214,7 @@ async function loadPlans(): Promise<StorePlan[]> {
             id,
             pkg,
             price: product.priceString,
-            trial: id === "monthly" && eligible,
+            trial: id === "yearly" && trialEligible,
           },
         ]
       : [];

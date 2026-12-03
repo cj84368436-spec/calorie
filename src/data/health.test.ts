@@ -184,9 +184,9 @@ test("오프라인 복원에서도 이전 버전의 파워워킹 보정과 이�
     items: [{ ...food, days: 1, kcal: (100 - 41.6) * 0.9, burned: 0 }],
   };
   const now = new Date(2026, 11, 1, 9);
-  const fixed = correctRecentCadence(book, now, false);
+  const fixed = correctRecentCadence(book, now);
   assert.equal(fixed.days[date].runningSteps, 0);
   assert.ok(Math.abs(fixed.days[date].burnKcal - 26) < 1e-9);
   assert.equal(fixed.days[today].items[0].kcal, (100 - 26) * 0.9);
-  assert.equal(correctRecentCadence(fixed, now, false), fixed);
+  assert.equal(correctRecentCadence(fixed, now), fixed);
 });

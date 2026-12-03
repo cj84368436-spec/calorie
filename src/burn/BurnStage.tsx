@@ -23,7 +23,7 @@ import Animated, {
   useAnimatedStyle,
 } from "react-native-reanimated";
 import { useLowPowerMode } from "expo-battery";
-import type { Food } from "../data/foods";
+import type { DisplayFood } from "../data/foods";
 import type { FlameState } from "../health/cadence";
 import { color, size, space, styles as s } from "../ui/theme";
 import { Stamp } from "../ui/Stamp";
@@ -32,8 +32,8 @@ import { Flame } from "./flame";
 import { Particles } from "./particles";
 
 type Props = {
-  food?: Food;
-  behind?: Food[];
+  food?: DisplayFood;
+  behind?: DisplayFood[];
   progress: number;
   state: FlameState;
   width: number;
@@ -52,7 +52,7 @@ function UnderFood({
   w,
   h,
 }: {
-  food: Food;
+  food: DisplayFood;
   x: number;
   y: number;
   w: number;
@@ -289,12 +289,13 @@ export function BurnStage({
             { position: "absolute", top: "35%", alignSelf: "center" },
           ]}
         >
-          접시에 음식을 담아봐
+          접시에 음식을 담아보세요
         </Text>
       )}
       {food && (
         <View style={{ position: "absolute", left: space.md, top: space.md }}>
           <Text style={s.head}>{food.name}</Text>
+          {food.kcal === null && <Text style={s.muted}>칼로리 확인 필요</Text>}
           {state === "blue" && <Text style={s.buttonText}>강불</Text>}
         </View>
       )}

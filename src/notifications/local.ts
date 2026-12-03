@@ -15,16 +15,16 @@ import {
 const channelId = "calorie-reminders";
 const messages = {
   carry: {
-    title: "어제의 접시가 기다려",
-    body: "이월된 음식을 오늘 접시에서 확인해 봐.",
+    title: "어제 접시에서 옮긴 음식이 있어요",
+    body: "오늘 접시에서 확인해 보세요.",
   },
   outstanding: {
-    title: "오늘 접시에 잔량이 있어",
-    body: "남은 소각량을 확인해 봐.",
+    title: "오늘 접시에 태울 칼로리가 남아 있어요",
+    body: "태우기 진행률을 확인해 보세요.",
   },
   complete: {
-    title: "소각 완료!",
-    body: "완료한 음식을 전시장에서 확인해 봐.",
+    title: "음식을 다 태웠어요!",
+    body: "태운 음식은 쇼케이스에서 확인해 보세요.",
   },
 };
 
@@ -112,7 +112,12 @@ async function reconcile(book: Book) {
   for (const request of scheduled) {
     if (!kindOf(request.identifier)) continue;
     const reminder = desired.get(request.identifier);
-    if (reminder && request.content.data?.at === reminder.at.getTime()) {
+    if (
+      reminder &&
+      request.content.data?.at === reminder.at.getTime() &&
+      request.content.title === messages[reminder.kind].title &&
+      request.content.body === messages[reminder.kind].body
+    ) {
       desired.delete(request.identifier);
     } else {
       await Notifications.cancelScheduledNotificationAsync(request.identifier);

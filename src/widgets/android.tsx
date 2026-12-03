@@ -9,7 +9,13 @@ import {
   type WidgetTaskHandler,
 } from "react-native-android-widget";
 import { foodById } from "../data/foods";
-import { snapshotKey, type Snapshot } from "./snapshot";
+import { dateKey } from "../data/rollover";
+import {
+  legacySnapshotKey,
+  readSnapshot,
+  snapshotKey,
+  type Snapshot,
+} from "./snapshot";
 
 function render(name: string, snapshot: Snapshot | null) {
   const small = name === "PlateSmall";
@@ -18,9 +24,13 @@ function render(name: string, snapshot: Snapshot | null) {
     (!snapshot?.pro ||
       (snapshot.proExpiresAt != null && snapshot.proExpiresAt <= Date.now()));
   const food = snapshot?.foods[0];
+  const done = snapshot?.burnedPercent === 100;
   const thumb = name === "PlateLarge" ? 76 : 30;
   // 런처가 자정 갱신을 지연해도 이전 접시를 오늘 기록으로 오인하지 않도록 일자를 고정한다.
-  const title = snapshot ? snapshot.date + " 접시" : "오늘의 접시";
+  const title =
+    snapshot && snapshot.date !== dateKey()
+      ? snapshot.date + " 접시"
+      : "오늘의 접시";
   return (
     <FlexWidget
       clickAction="OPEN_URI"
@@ -43,17 +53,17 @@ function render(name: string, snapshot: Snapshot | null) {
         text={
           locked
             ? "Pro로 열기"
-            : snapshot
-              ? "잔량 " + snapshot.percent + "%"
+            : food
+              ? "태우기 " + snapshot.burnedPercent + "%"
               : "접시 열기"
         }
         style={{
-          fontSize: small ? 19 : 25,
+          fontSize: small ? 17 : 25,
           color: "#432B1D",
           fontWeight: "bold",
         }}
       />
-      {!locked && food && (
+      {!locked && food && !done && (
         <FlexWidget style={{ flexDirection: "row", alignItems: "center" }}>
           <ImageWidget
             image={foodById(food.id).icon}
@@ -68,15 +78,15 @@ function render(name: string, snapshot: Snapshot | null) {
           />
         </FlexWidget>
       )}
-      {!locked && !food && (
+      {!locked && (!food || done) && (
         <TextWidget
-          text="비어 있는 접시"
+          text={done ? "모두 태웠어요" : "음식을 담아 보세요"}
           style={{ fontSize: 12, color: "#62452E" }}
         />
       )}
-      {!small && !locked && snapshot && (
+      {!small && !locked && food && !done && (
         <TextWidget
-          text={snapshot.remaining + " kcal 남음"}
+          text={"태울 칼로리 " + snapshot.remaining + " kcal"}
           style={{ fontSize: 14, color: "#62452E" }}
         />
       )}
@@ -89,15 +99,9 @@ export const widgetTask: WidgetTaskHandler = async ({
   renderWidget,
 }) => {
   if (widgetAction === "WIDGET_DELETED") return;
-  const raw = await AsyncStorage.getItem(snapshotKey);
-  let snapshot: Snapshot | null = null;
-  if (raw) {
-    try {
-      snapshot = JSON.parse(raw);
-    } catch {
-      /* 읽을 수 없는 캐시는 빈 접시로 표시한다. */
-    }
-  }
+  const snapshot =
+    readSnapshot(await AsyncStorage.getItem(snapshotKey)) ??
+    readSnapshot(await AsyncStorage.getItem(legacySnapshotKey), true);
   renderWidget(render(widgetInfo.widgetName, snapshot));
 };
 export async function updateWidgets(snapshot: Snapshot) {

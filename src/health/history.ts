@@ -14,11 +14,10 @@ export function reconcileYesterday(
   day: DayLog,
   snapshot: StepSnapshot,
   now: number,
-  pro: boolean,
 ): Book {
   const today = book.days[book.date];
   const midnight = new Date(today.date + "T00:00:00").getTime();
-  const revised = updateDay(book, { ...day, ...snapshot }, midnight - 1, pro);
+  const revised = updateDay(book, { ...day, ...snapshot }, midnight - 1);
   if (!today.carried) return { ...revised, date: today.date };
   const priorItems = new Map(
     revised.days[day.date].items.map((i) => [i.uid, i]),
@@ -49,15 +48,11 @@ export function reconcileYesterday(
         : card,
     ),
   };
-  return updateDay(corrected, { ...today, items }, now, pro);
+  return updateDay(corrected, { ...today, items }, now);
 }
 
 // 권한이 끊겨도 보관 중인 두 날짜의 과거 파워워킹 보정을 바로잡는다.
-export function correctRecentCadence(
-  book: Book,
-  now: Date,
-  pro: boolean,
-): Book {
+export function correctRecentCadence(book: Book, now: Date): Book {
   const today = dateKey(now);
   const yesterday = yesterdayKey(now);
   if (book.date !== today && book.date !== yesterday) return book;
@@ -65,11 +60,9 @@ export function correctRecentCadence(
   if (book.date === today && prior) {
     const corrected = correctedCadence(prior);
     if (corrected !== prior)
-      book = reconcileYesterday(book, prior, corrected, now.getTime(), pro);
+      book = reconcileYesterday(book, prior, corrected, now.getTime());
   }
   const day = book.days[book.date];
   const corrected = correctedCadence(day);
-  return day === corrected
-    ? book
-    : updateDay(book, corrected, now.getTime(), pro);
+  return day === corrected ? book : updateDay(book, corrected, now.getTime());
 }

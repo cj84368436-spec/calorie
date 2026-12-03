@@ -47,7 +47,7 @@ export function Stamp({
         motion,
       ]}
     >
-      <Text style={[s.title, { color: color.success }]}>소각 완료</Text>
+      <Text style={[s.title, { color: color.success }]}>태우기 완료</Text>
     </Animated.View>
   );
 }

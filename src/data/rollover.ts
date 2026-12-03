@@ -19,12 +19,19 @@ export type Item = {
   days: number;
   discarded?: boolean;
 };
-export type Session = { type: Workout; min: number; kcal: number; at: number };
+export type Session = {
+  id?: string;
+  type: Workout;
+  min: number;
+  kcal: number;
+  at: number;
+};
 export type DayLog = StepSnapshot & {
   date: string;
   items: Item[];
   workouts: Session[];
   healthArchived?: true;
+  manualSteps?: number;
   completionUid?: string;
   selected?: string;
   carried: boolean;
@@ -36,6 +43,9 @@ export type Settings = {
   healthEnabled?: boolean;
   weight: number;
   demo: boolean;
+  widgetPromptSeen?: boolean;
+  favoriteFoodIds?: string[];
+  customFoodIds?: string[];
   reduceMotion: boolean;
   sound: boolean;
   onboarded: boolean;
@@ -98,6 +108,7 @@ export function emptyBook(date = dateKey()): Book {
       notifications: { ...defaultNotificationPreferences },
       weight: 65,
       demo: false,
+      widgetPromptSeen: false,
       reduceMotion: false,
       sound: false,
       onboarded: false,
@@ -119,11 +130,7 @@ export function totalKcal(day: DayLog) {
   return day.items.reduce((sum, i) => sum + (i.discarded ? 0 : i.kcal), 0);
 }
 // 이미 태운 양은 음식에 남겨 두고, 절대 활동량에서 새로 쓸 수 있는 양만 배분한다.
-export function settle(
-  day: DayLog,
-  weight: number,
-  completed?: Set<string>,
-): DayLog {
+export function settle(day: DayLog, weight: number): DayLog {
   const total = totalKcal(day);
   const energy = activityKcal(day, weight);
   let available = energy - day.items.reduce((sum, i) => sum + i.burned, 0);
@@ -131,11 +138,9 @@ export function settle(
   if (available < 0) order.reverse();
   const burns = new Map<string, number>();
   for (const i of order) {
-    if (available > 0 && completed?.size && !completed.has(i.uid)) continue;
     const change = Math.max(-i.burned, Math.min(i.kcal - i.burned, available));
     burns.set(i.uid, i.burned + change);
     available -= change;
-    if (i.burned + change >= i.kcal) completed?.add(i.uid);
   }
   const items = day.items.map((i) => ({
     ...i,
@@ -145,9 +150,7 @@ export function settle(
     (sum, i) => sum + (i.discarded ? i.burned : 0),
     0,
   );
-  const burnKcal = completed?.size
-    ? items.reduce((sum, i) => sum + (i.discarded ? 0 : i.burned), 0)
-    : Math.max(0, energy - discarded);
+  const burnKcal = Math.max(0, energy - discarded);
   return {
     ...day,
     items,
@@ -195,19 +198,10 @@ function collect(
   return additions.length ? [...cards, ...additions] : cards;
 }
 
-export function quotaReached(book: Book, date = book.date) {
-  return (book.completedUids[date]?.length ?? 0) > 0;
-}
-
 // 활동량 배분과 카드 적립을 같은 스냅샷에 반영한다.
-export function updateDay(
-  book: Book,
-  input: DayLog,
-  at: number,
-  pro = false,
-): Book {
+export function updateDay(book: Book, input: DayLog, at: number): Book {
   const completed = new Set(book.completedUids[input.date]);
-  const day = settle(input, book.settings.weight, pro ? undefined : completed);
+  const day = settle(input, book.settings.weight);
   const previouslyDone = new Set(
     book.days[day.date]?.items
       .filter((i) => i.burned >= i.kcal)
@@ -222,19 +216,55 @@ export function updateDay(
     (i) => i.uid === input.completionUid && !i.discarded && i.burned >= i.kcal,
   );
   day.completionUid =
-    day.percent >= 100 || (!pro && completed.size > 0)
-      ? (latest?.uid ?? previousEffect?.uid)
-      : undefined;
+    latest?.uid ?? (day.percent >= 100 ? previousEffect?.uid : undefined);
+  // 수동 걸음 정정·운동 취소로 완료가 풀린 항목은 진열장과 영수증에서도 제외한다.
+  const reopened = new Set(
+    day.items
+      .filter((i) => previouslyDone.has(i.uid) && i.burned < i.kcal)
+      .map((i) => i.uid),
+  );
+  for (const uid of reopened) completed.delete(uid);
+  const cards = reopened.size
+    ? book.showcase.filter(
+        (card) => card.date !== day.date || !reopened.has(card.id),
+      )
+    : book.showcase;
   return {
     ...book,
     completedUids: { ...book.completedUids, [day.date]: [...completed] },
     date: day.date,
     days: { ...book.days, [day.date]: day },
-    showcase: collect(book.showcase, finished, day, at),
+    showcase: collect(cards, finished, day, at),
   };
 }
 
-export function discardItem(book: Book, uid: string, pro = false): Book {
+// 취소한 운동만 제거하고 그 사이 들어온 센서 기록이나 새 음식은 보존한다.
+export function removeWorkout(
+  book: Book,
+  before: DayLog,
+  id: string,
+  at: number,
+): Book {
+  const day = book.days[before.date];
+  if (!day?.workouts.some((session) => session.id === id)) return book;
+  const previous = new Map(before.items.map((item) => [item.uid, item.burned]));
+  const next = updateDay(
+    book,
+    {
+      ...day,
+      completionUid: before.completionUid,
+      workouts: day.workouts.filter((session) => session.id !== id),
+      items: day.items.map((item) => ({
+        ...item,
+        burned: previous.get(item.uid) ?? 0,
+      })),
+    },
+    at,
+  );
+  return { ...next, date: book.date };
+}
+
+export function discardItem(book: Book, uid: string): Book {
   const day = book.days[book.date];
   const item = day.items.find(
     (i) => i.uid === uid && !i.discarded && i.days >= 3 && i.burned < i.kcal,
@@ -247,7 +277,6 @@ export function discardItem(book: Book, uid: string, pro = false): Book {
       items: day.items.map((i) => (i === item ? { ...i, discarded: true } : i)),
     },
     book.settings.weight,
-    pro ? undefined : new Set(book.completedUids[day.date]),
   );
   return {
     ...book,
@@ -309,6 +338,9 @@ export function restoreBook(saved: Book, now = new Date()): Book {
     lastMinutes: { ...defaultMinutes, ...saved.lastMinutes },
     settings: {
       ...saved.settings,
+      widgetPromptSeen:
+        saved.settings.widgetPromptSeen ??
+        Object.values(completedUids).some((ids) => ids.length > 0),
       notifications: {
         ...defaultNotificationPreferences,
         ...saved.settings.notifications,
@@ -346,12 +378,7 @@ export function restoreBook(saved: Book, now = new Date()): Book {
   }
   return { ...saved, days, showcase, unfinished };
 }
-export function advance(
-  book: Book,
-  now: Date,
-  firstOpen = false,
-  pro = false,
-): Book {
+export function advance(book: Book, now: Date, firstOpen = false): Book {
   const date = dateKey(now);
   let day = book.days[date] ?? newDay(date);
   const due = !day.carried && (firstOpen || now.getHours() >= 6);
@@ -393,7 +420,7 @@ export function advance(
     };
   }
   return compactHealthHistory(
-    updateDay({ ...book, unfinished, showcase }, day, now.getTime(), pro),
+    updateDay({ ...book, unfinished, showcase }, day, now.getTime()),
     now,
   );
 }

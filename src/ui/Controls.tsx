@@ -1,6 +1,14 @@
 // 터치 버튼, 안전 영역과 닫을 수 있는 하단 시트를 제공한다.
 import type { ReactNode } from "react";
-import { Modal, Pressable, ScrollView, Text, View } from "react-native";
+import {
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  Pressable,
+  ScrollView,
+  Text,
+  View,
+} from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { X } from "lucide-react-native";
 import { color, space, styles as s } from "./theme";
@@ -40,21 +48,27 @@ export function Sheet({
   title,
   open,
   close,
+  avoidKeyboard,
+  reducedMotion,
   children,
 }: {
   title: string;
   open: boolean;
   close: () => void;
+  avoidKeyboard?: boolean;
+  reducedMotion?: boolean;
   children: ReactNode;
 }) {
   return (
     <Modal
       transparent
       visible={open}
-      animationType="slide"
+      animationType={reducedMotion ? "none" : "slide"}
       onRequestClose={close}
     >
-      <View
+      <KeyboardAvoidingView
+        enabled={!!avoidKeyboard}
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
         style={{
           flex: 1,
           justifyContent: "flex-end",
@@ -89,7 +103,7 @@ export function Sheet({
             {children}
           </ScrollView>
         </SafeAreaView>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }

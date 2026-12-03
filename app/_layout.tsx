@@ -60,7 +60,7 @@ export default function Layout() {
       >
         {failed ? (
           <>
-            <Text style={s.text}>오늘 기록을 열지 못했어.</Text>
+            <Text style={s.text}>오늘 기록을 열지 못했어요.</Text>
             <Button
               label="다시 열기"
               onPress={() => {

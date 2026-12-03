@@ -1,109 +1,134 @@
-// 음식 한 개로 1.8초간 40%를 시연한 뒤 오늘 접시를 시작한다.
-import { useEffect, useState } from "react";
-import { Text, View, useWindowDimensions } from "react-native";
+import { useRef, useState } from "react";
+import { ScrollView, Text, View, useWindowDimensions } from "react-native";
 import { router } from "expo-router";
-import { foods, type Food } from "../src/data/foods";
-import { addFood, setSettings } from "../src/store/useDayLog";
+import { starterFoods, type Food } from "../src/data/foods";
+import { addFood, setSettings, useDayLog } from "../src/store/useDayLog";
 import { BurnStage } from "../src/burn/BurnStage";
 import { FoodGrid } from "../src/ui/FoodGrid";
 import { Button, Page } from "../src/ui/Controls";
 import { Mascot } from "../src/ui/Mascot";
 import { Gauge } from "../src/ui/Gauge";
-import { onboardingDemoNotice, safetyNotice } from "../src/legal/notices";
+import { ManualSteps } from "../src/ui/ManualSteps";
+import { connectHealth, healthConnection } from "../src/ui/healthConnection";
+import { activityKcal } from "../src/health/activity";
+import type { HealthStatus } from "../src/health";
+import { safetyNotice } from "../src/legal/notices";
 import { useStageVisible } from "../src/ui/useStageVisible";
-import { size, space, styles as s } from "../src/ui/theme";
+import { space, styles as s } from "../src/ui/theme";
+
 export default function Onboarding() {
-  const [all, showAll] = useState(false),
-    [food, pick] = useState<Food>(),
-    [play, start] = useState(false),
-    [ended, end] = useState(false);
-  const { width, height } = useWindowDimensions(),
-    { visible, quiet } = useStageVisible();
-  useEffect(() => {
-    if (!food || !visible) return;
-    const a = setTimeout(() => start(true), 120),
-      b = setTimeout(() => end(true), 1920);
-    return () => {
-      clearTimeout(a);
-      clearTimeout(b);
-    };
-  }, [food, visible]);
+  const [food, setFood] = useState<Food>();
+  const [status, setStatus] = useState<HealthStatus>();
+  const [requestError, setRequestError] = useState(false);
+  const requesting = useRef(false);
+  const book = useDayLog();
+  const day = book.days[book.date];
+  const { width, height } = useWindowDimensions();
+  const { visible, quiet } = useStageVisible();
+  const steps = Math.max(day.steps, day.manualSteps ?? 0);
+  const burned = food
+    ? Math.min(food.kcal, activityKcal(day, book.settings.weight))
+    : 0;
+  const progress = food && food.kcal > 0 ? burned / food.kcal : 0;
+  const connection = healthConnection(!!book.settings.healthEnabled, status, day);
+  const reduced = quiet || book.settings.reduceMotion;
+  const pending = !!food && !status && !requestError;
+  const canEnterSteps =
+    requestError || !connection.connected || (status === "unknown" && !day.steps);
+
+  async function pick(choice: Food) {
+    if (requesting.current) return;
+    requesting.current = true;
+    setFood(choice);
+    try {
+      setStatus(await connectHealth());
+    } catch {
+      setRequestError(true);
+    } finally {
+      requesting.current = false;
+    }
+  }
+
   function finish() {
     if (food) addFood(food, 1, true);
     else setSettings({ onboarded: true });
     router.replace("/");
   }
+
   return (
     <Page>
       <View style={s.bar}>
         <Text style={s.head}>칼로리</Text>
-        <Button
-          label="나중에 하기"
-          onPress={() => {
-            setSettings({ onboarded: true });
-            router.replace("/");
-          }}
-        />
+        {!food && <Button label="나중에 하기" onPress={finish} />}
       </View>
-      <View
-        style={[
-          s.body,
-          {
-            paddingVertical: space.lg,
-            flexDirection: "row",
-            alignItems: "center",
-            gap: space.md,
-          },
-        ]}
-      >
-        <View style={{ flex: 1, gap: space.tiny }}>
+      {!food ? (
+        <>
+          <View style={[s.body, s.row, { paddingVertical: space.lg }]}>
+            <View style={{ flex: 1, gap: space.tiny }}>
+              <Text style={s.title}>오늘 뭐 먹었어요?</Text>
+              <Text style={s.muted}>
+                오늘 먹은 음식 하나를 골라 주세요. 오늘 활동을 가져오기 위해 건강
+                기록 권한을 요청해요.
+              </Text>
+            </View>
+            <Mascot name="burger" size={84} />
+          </View>
+          <FoodGrid data={starterFoods} pick={(choice) => void pick(choice)} />
+          <View style={[s.body, { paddingBottom: space.lg }]}>
+            <Text style={s.small}>{safetyNotice}</Text>
+          </View>
+        </>
+      ) : (
+        <ScrollView
+          automaticallyAdjustKeyboardInsets
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={[s.body, { paddingVertical: space.lg }]}
+        >
           <Text style={s.title}>
-            {food ? "오늘의 첫 소각" : "오늘 뭐 먹었어?"}
+            {pending ? "건강 기록 연결" : "오늘의 첫 태우기"}
           </Text>
-          <Text style={s.muted}>
-            {food ? onboardingDemoNotice : "먹은 거 하나 골라봐."}
-          </Text>
-        </View>
-        {!food && <Mascot name="burger" size={84} />}
-      </View>
-      {food ? (
-        <View style={s.body}>
-          {visible && (
-            <BurnStage
-              food={food}
-              progress={play ? 0.4 : 0}
-              state="slow"
-              duration={1800}
-              reduced={quiet}
-              width={width - 2 * space.md}
-              height={height * size.stageRatio}
-              label={food.name + " 소각 시연"}
-            />
-          )}
-          <Gauge
-            percent={play ? 40 : 0}
-            duration={visible && !quiet ? 1800 : 0}
-          />
-          {ended && (
+          {pending ? (
+            <Text accessibilityLiveRegion="polite" style={s.muted}>
+              건강 기록을 확인하고 있어요.
+            </Text>
+          ) : (
             <>
-              <Text style={s.tag}>40% 소각</Text>
-              <Button primary label="계속 굽기" onPress={finish} />
+              <Text style={s.muted}>
+                {requestError
+                  ? "건강 기록에 연결하지 못했어요."
+                  : connection.message}
+              </Text>
+              {visible && (
+                <BurnStage
+                  food={food}
+                  progress={progress}
+                  initialProgress={0}
+                  state={progress === 1 ? "done" : progress > 0 ? "slow" : "idle"}
+                  reduced={reduced}
+                  width={width - 2 * space.md}
+                  height={Math.min(height * 0.34, 260)}
+                  label={`${food.name} 태우기 진행률`}
+                />
+              )}
+              <Gauge
+                percent={progress * 100}
+                duration={visible && !reduced ? 300 : 0}
+              />
+              <Text style={s.tag}>
+                {food.name} · {Math.floor(progress * 100)}% 태웠어요
+              </Text>
+              <Text accessibilityLiveRegion="polite" style={s.text}>
+                오늘 {steps.toLocaleString("ko-KR")}보 · {Math.round(burned).toLocaleString("ko-KR")} kcal
+              </Text>
+              {canEnterSteps && (
+                <ManualSteps key={day.date} saved={day.manualSteps} />
+              )}
+              <Button primary label="오늘의 접시 시작하기" onPress={finish} />
+              <Text style={s.small}>{safetyNotice}</Text>
             </>
           )}
-        </View>
-      ) : (
-        <>
-          <FoodGrid data={all ? foods : foods.slice(0, 12)} pick={pick} />
-          {!all && (
-            <View style={s.body}>
-              <Button label="더 보기" onPress={() => showAll(true)} />
-            </View>
-          )}
-        </>
+        </ScrollView>
       )}
-      <View style={[s.body, { paddingBottom: space.lg }]}>
-        <Text style={s.small}>{safetyNotice}</Text>
-      </View>
     </Page>
   );
 }

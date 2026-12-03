@@ -1,91 +1,260 @@
-// 카테고리별 음식을 고르고 기준량의 배수를 접시에 추가한다.
-import { useState } from "react";
-import { ScrollView, Text, View } from "react-native";
+// 이름과 카테고리로 음식을 찾고 먹은 양을 접시에 담는다.
+import { useMemo, useState } from "react";
+import { Keyboard, ScrollView, Text, TextInput, View } from "react-native";
 import { router } from "expo-router";
-import { foods, type Food } from "../src/data/foods";
-import { usePro } from "../src/store/usePro";
-import { quotaReached } from "../src/data/rollover";
-import { addFood, useDayLog } from "../src/store/useDayLog";
+import {
+  customFoodNameLimit,
+  foodById,
+  foods,
+  makeCustomFood,
+  type Food,
+} from "../src/data/foods";
+import { addFood, setSettings, useDayLog } from "../src/store/useDayLog";
 import { Button, Page, Sheet } from "../src/ui/Controls";
 import { FoodGrid } from "../src/ui/FoodGrid";
-import { space, styles as s } from "../src/ui/theme";
-const categories = ["전체", ...new Set(foods.map((f) => f.cat))];
+import { color, space, styles as s } from "../src/ui/theme";
+
+const categories = [
+  "전체",
+  ...new Set(foods.map((food) => food.cat)),
+  "직접 입력",
+];
+const views = ["찾아보기", "최근", "즐겨찾기"] as const;
+type ListView = (typeof views)[number];
+
+function knownFoods(ids: string[]) {
+  return Array.from(new Set(ids), foodById).filter(
+    (food): food is Food => food.kcal !== null,
+  );
+}
+
+function searchKey(value: string) {
+  return value.normalize("NFC").toLowerCase().replace(/\s/g, "");
+}
+
 export default function Add() {
   const book = useDayLog();
-  const limited = !usePro().pro && quotaReached(book);
-  const [category, select] = useState("전체"),
-    [food, pick] = useState<Food>(),
-    [qty, amount] = useState(1);
+  const [view, setView] = useState<ListView>("찾아보기");
+  const [category, setCategory] = useState("전체");
+  const [query, setQuery] = useState("");
+  const [food, setFood] = useState<Food>();
+  const [qty, setQty] = useState(1);
+  const [customOpen, setCustomOpen] = useState(false);
+  const [customName, setCustomName] = useState("");
+  const [customKcal, setCustomKcal] = useState("");
+  const [customError, setCustomError] = useState("");
+
+  const favorites = book.settings.favoriteFoodIds ?? [];
+  const customIds = book.settings.customFoodIds ?? [];
+  const recent = useMemo(
+    () =>
+      knownFoods(
+        Object.values(book.days)
+          .flatMap((day) => day.items)
+          .sort((a, b) => b.addedAt - a.addedAt)
+          .map((item) => item.foodId),
+      ),
+    [book.days],
+  );
+
+  const catalog = [...foods, ...knownFoods(customIds)];
+  const source =
+    view === "최근"
+      ? recent
+      : view === "즐겨찾기"
+        ? knownFoods(favorites)
+        : catalog.filter((item) => category === "전체" || item.cat === category);
+  const term = searchKey(query);
+  const matches = source.filter((item) => searchKey(item.name).includes(term));
+  const emptyMessage = term
+    ? "검색 결과가 없어요."
+    : view === "최근"
+      ? "담은 음식이 여기에 표시돼요."
+      : view === "즐겨찾기"
+        ? "음식을 골라 즐겨찾기에 추가할 수 있어요."
+        : "직접 입력한 음식이 여기에 표시돼요.";
+
+  function finish(item: Food, quantity: number) {
+    addFood(item, quantity);
+    setFood(undefined);
+    setCustomOpen(false);
+    router.back();
+  }
+
+  function saveCustom() {
+    const name = customName.trim();
+    if (!name) {
+      setCustomError("음식 이름을 입력해 주세요.");
+      return;
+    }
+    const text = customKcal.trim();
+    const item = /^\d+$/.test(text)
+      ? makeCustomFood(name, Number(text))
+      : undefined;
+    if (!item) {
+      setCustomError("칼로리는 1~9,999 사이의 숫자로 입력해 주세요.");
+      return;
+    }
+    if (!customIds.includes(item.id))
+      setSettings({ customFoodIds: [item.id, ...customIds] });
+    finish(item, 1);
+  }
+
   return (
     <Page>
       <View style={s.bar}>
         <Text style={s.title}>음식 담기</Text>
         <Button label="닫기" onPress={() => router.back()} />
       </View>
-      <View>
+      <View style={{ paddingHorizontal: space.md, gap: space.xs, marginTop: space.sm }}>
+        <TextInput
+          accessibilityLabel="음식 이름 검색"
+          placeholder="음식 이름으로 검색"
+          placeholderTextColor={color.muted}
+          value={query}
+          onChangeText={setQuery}
+          clearButtonMode="while-editing"
+          returnKeyType="search"
+          style={[s.input, { backgroundColor: color.surface }]}
+        />
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
-          contentContainerStyle={{ padding: space.md, gap: space.xs }}
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={s.row}
         >
-          {categories.map((c) => (
+          {views.map((option) => (
             <Button
-              key={c}
-              label={c}
-              primary={c === category}
-              onPress={() => select(c)}
+              key={option}
+              label={option}
+              primary={view === option}
+              onPress={() => setView(option)}
             />
           ))}
         </ScrollView>
       </View>
+      {view === "찾아보기" && (
+        <View>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+            contentContainerStyle={{
+              paddingHorizontal: space.md,
+              paddingTop: space.sm,
+              gap: space.xs,
+            }}
+          >
+            {categories.map((option) => (
+              <Button
+                key={option}
+                label={option}
+                primary={category === option}
+                onPress={() => setCategory(option)}
+              />
+            ))}
+          </ScrollView>
+        </View>
+      )}
       <FoodGrid
-        data={
-          category === "전체" ? foods : foods.filter((f) => f.cat === category)
-        }
-        pick={(f) => {
-          amount(1);
-          pick(f);
+        data={matches}
+        emptyMessage={emptyMessage}
+        favoriteIds={favorites}
+        pick={(item) => {
+          Keyboard.dismiss();
+          setQty(1);
+          setFood(item);
         }}
       />
+      <View style={{ paddingHorizontal: space.md, paddingBottom: space.xs }}>
+        <Button
+          label="음식 직접 입력"
+          onPress={() => {
+            Keyboard.dismiss();
+            setCustomName("");
+            setCustomKcal("");
+            setCustomError("");
+            setCustomOpen(true);
+          }}
+        />
+      </View>
       <Sheet
         title={food?.name ?? ""}
         open={!!food}
-        close={() => pick(undefined)}
+        close={() => setFood(undefined)}
+        reducedMotion={book.settings.reduceMotion}
       >
         {food && (
           <>
-            <Text style={s.muted}>
-              {food.unit} 기준 · {food.kcal} kcal
-            </Text>
+            <Text style={s.muted}>{food.unit} 기준 · {food.kcal} kcal</Text>
             <View style={s.spread}>
               <Button
                 label="−"
-                onPress={() => amount(Math.max(0.5, qty - 0.5))}
+                onPress={() => setQty((value) => Math.max(0.5, value - 0.5))}
               />
-              <Text style={s.tag}>
-                {food.unit.startsWith("1")
-                  ? qty + food.unit.slice(1)
-                  : food.unit + " × " + qty}
-              </Text>
+              <Text style={s.tag}>{food.unit} × {qty}</Text>
               <Button
                 label="＋"
-                onPress={() => amount(Math.min(5, qty + 0.5))}
+                onPress={() => setQty((value) => Math.min(5, value + 0.5))}
               />
             </View>
             <Button
               primary
-              label={
-                Math.round(qty * food.kcal) +
-                (limited ? " kcal 대기 목록에 담기" : " kcal 담기")
+              label={Math.round(qty * food.kcal) + " kcal 담기"}
+              onPress={() => finish(food, qty)}
+            />
+            <Button
+              label={favorites.includes(food.id) ? "즐겨찾기에서 빼기" : "즐겨찾기에 추가"}
+              onPress={() =>
+                setSettings({
+                  favoriteFoodIds: favorites.includes(food.id)
+                    ? favorites.filter((id) => id !== food.id)
+                    : [food.id, ...favorites],
+                })
               }
-              onPress={() => {
-                addFood(food, qty);
-                pick(undefined);
-                router.back();
-              }}
             />
           </>
         )}
+      </Sheet>
+      <Sheet
+        title="음식 직접 입력"
+        open={customOpen}
+        close={() => setCustomOpen(false)}
+        reducedMotion={book.settings.reduceMotion}
+        avoidKeyboard
+      >
+        <Text style={s.buttonText}>음식 이름</Text>
+        <TextInput
+          accessibilityLabel="음식 이름"
+          placeholder="예: 견과류 한 줌"
+          placeholderTextColor={color.muted}
+          value={customName}
+          onChangeText={(value) => {
+            setCustomName(value);
+            setCustomError("");
+          }}
+          maxLength={customFoodNameLimit}
+          style={s.input}
+        />
+        <Text style={s.buttonText}>먹은 양의 칼로리 (kcal)</Text>
+        <TextInput
+          accessibilityLabel="먹은 양의 칼로리"
+          placeholder="예: 150"
+          placeholderTextColor={color.muted}
+          value={customKcal}
+          onChangeText={(value) => {
+            setCustomKcal(value);
+            setCustomError("");
+          }}
+          inputMode="numeric"
+          style={s.input}
+        />
+        {!!customError && (
+          <Text accessibilityRole="alert" style={{ color: color.accent }}>
+            {customError}
+          </Text>
+        )}
+        <Button primary label="저장하고 담기" onPress={saveCustom} />
       </Sheet>
     </Page>
   );

@@ -18,10 +18,9 @@ import { color, size, space, styles as s } from "../src/ui/theme";
 
 export default function Showcase() {
   const book = useDayLog();
-  const { pro, receipt } = usePro();
+  const { pro } = usePro();
   function openReceipt(date: string) {
-    if (!pro && !receipt) router.push("/paywall");
-    else router.push({ pathname: "/receipt", params: { date } });
+    router.push({ pathname: "/receipt", params: { date } });
   }
   const { width } = useWindowDimensions();
   const [monthly, setMonthly] = useState(true);
@@ -63,7 +62,7 @@ export default function Showcase() {
   return (
     <Page>
       <View style={s.bar}>
-        <Text style={s.title}>소각 진열장</Text>
+        <Text style={s.title}>태우기 진열장</Text>
         <Button
           label="닫기"
           onPress={() =>
@@ -116,7 +115,7 @@ export default function Showcase() {
         ListEmptyComponent={
           <View style={s.block}>
             <Mascot name="pizza" size={132} style={{ alignSelf: "center" }} />
-            <Text style={s.tag}>아직 재가 없어. 오늘 하나 태워봐</Text>
+            <Text style={s.tag}>아직 완료한 음식이 없어요. 첫 음식을 담아 보세요.</Text>
             <Button
               primary
               label="음식 담기"
@@ -154,7 +153,7 @@ export default function Showcase() {
               />
               <Text style={s.buttonText}>{food.name}</Text>
               <Text style={s.muted}>
-                {item.done ? (item.first ? "첫 소각" : "소각 완료") : "미완"}
+                {item.done ? (item.first ? "첫 태우기" : "태우기 완료") : "미완"}
               </Text>
               <Text style={s.small}>{item.date}</Text>
             </Pressable>

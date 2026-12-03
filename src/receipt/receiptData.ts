@@ -56,7 +56,7 @@ export function receiptData(book: Book, date: string) {
     date,
     foods: [...foods.values()],
     total,
-    steps: day.healthArchived ? null : day.steps,
+    steps: day.healthArchived ? null : Math.max(day.steps, day.manualSteps ?? 0),
     percent: day.percent,
   };
 }

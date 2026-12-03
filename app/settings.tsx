@@ -1,20 +1,29 @@
-// 로컬 체중과 연출 설정, 목업의 누적 걸음 주입을 제공한다.
-import { useState } from "react";
-import { Alert, ScrollView, Switch, Text, TextInput, View } from "react-native";
-import { router } from "expo-router";
+// 건강 연결, 수동 걸음, 알림과 앱 환경설정을 관리한다.
+import { useCallback, useRef, useState } from "react";
+import {
+  Alert,
+  AppState,
+  ScrollView,
+  Switch,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
+import { router, useFocusEffect } from "expo-router";
 import {
   useDayLog,
   inject,
   setSettings,
   setDemo,
-  pollSteps,
   eraseRecords,
 } from "../src/store/useDayLog";
 import { setBillingMock, openBillingLegalLink } from "../src/billing";
 import { demoSteps } from "../src/store/demo";
 import { demoBadge, demoDetail, safetyNotice } from "../src/legal/notices";
 import { usePro } from "../src/store/usePro";
-import { requestHealthPermission } from "../src/health";
+import { getHealthStatus, type HealthStatus } from "../src/health";
+import { connectHealth, healthConnection } from "../src/ui/healthConnection";
+import { ManualSteps } from "../src/ui/ManualSteps";
 import { NotificationSettings } from "../src/ui/NotificationSettings";
 import { Button, Page } from "../src/ui/Controls";
 import { color, space, styles as s } from "../src/ui/theme";
@@ -41,35 +50,61 @@ function Toggle({
 }
 export default function Settings() {
   const billing = usePro();
-  const [healthMessage, setHealthMessage] = useState("");
+  const book = useDayLog();
+  const prefs = book.settings;
+  const day = book.days[book.date];
+  const [healthStatus, setHealthStatus] = useState<HealthStatus>();
+  const [requestError, setRequestError] = useState(false);
   const [requesting, setRequesting] = useState(false);
-  async function connectHealth() {
-    if (requesting) return;
+  const checkingPermission = useRef(false);
+  const statusRequest = useRef(0);
+  const connection = healthConnection(!!prefs.healthEnabled, healthStatus, day);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (!prefs.healthEnabled || prefs.demo) return;
+      let current = true;
+      function refresh() {
+        if (checkingPermission.current) return;
+        const request = ++statusRequest.current;
+        void getHealthStatus().then((status) => {
+          if (current && request === statusRequest.current) setHealthStatus(status);
+        });
+      }
+      refresh();
+      const subscription = AppState.addEventListener("change", (state) => {
+        if (state === "active") refresh();
+      });
+      return () => {
+        current = false;
+        subscription.remove();
+      };
+    }, [prefs.healthEnabled, prefs.demo]),
+  );
+
+  async function requestConnection() {
+    if (checkingPermission.current) return;
+    checkingPermission.current = true;
+    statusRequest.current++;
     setRequesting(true);
+    setRequestError(false);
     try {
-      const status = await requestHealthPermission();
-      const enabled = status === "ready" || status === "unknown";
-      setSettings({ healthEnabled: enabled });
-      setHealthMessage(
-        enabled ? "" : "건강 기록을 읽을 수 없어. 수동 입력을 사용할 수 있어.",
-      );
-      if (enabled) await pollSteps();
+      setHealthStatus(await connectHealth());
     } catch {
-      setHealthMessage("건강 기록에 연결하지 못했어. 잠시 후 다시 시도해 줘.");
+      setRequestError(true);
     } finally {
+      checkingPermission.current = false;
       setRequesting(false);
     }
   }
-  const book = useDayLog(),
-    prefs = book.settings,
-    day = book.days[book.date];
+
   const [kg, weight] = useState(String(prefs.weight)),
     [steps, count] = useState(String(day.steps)),
     [cadence, pace] = useState(String(day.cadence || 100));
   function apply(n: number) {
     const c = Number(cadence);
     if (!Number.isSafeInteger(n) || n < 0 || !Number.isFinite(c) || c < 0) {
-      Alert.alert("0 이상의 숫자를 입력해 줘");
+      Alert.alert("0 이상의 숫자를 입력해 주세요");
       return;
     }
     count(String(n));
@@ -82,6 +117,7 @@ export default function Settings() {
         <Button label="완료" onPress={() => router.back()} />
       </View>
       <ScrollView
+        automaticallyAdjustKeyboardInsets
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={[s.body, { paddingVertical: space.md }]}
       >
@@ -90,12 +126,9 @@ export default function Settings() {
             <View style={s.block}>
               <Text style={s.head}>건강 데이터</Text>
               <Text style={s.muted}>
-                {healthMessage ||
-                  (prefs.healthEnabled
-                    ? day.healthMinutes?.length || day.healthWorkouts?.length
-                      ? "걸음·오른 층수·운동 기록 연동 중"
-                      : "읽을 수 있는 건강 기록이 아직 없어."
-                    : "수동 입력 중")}
+                {requestError
+                  ? "건강 기록에 연결하지 못했어요."
+                  : connection.message}
               </Text>
               <Button
                 label={
@@ -105,14 +138,17 @@ export default function Settings() {
                       ? "권한 다시 확인"
                       : "건강 기록 연결"
                 }
-                onPress={() => void connectHealth()}
+                onPress={() => void requestConnection()}
               />
               {prefs.healthEnabled && (
                 <Button
-                  label="연동 끄기"
+                  label="연결 끄기"
                   onPress={() => {
+                    if (checkingPermission.current) return;
+                    statusRequest.current++;
                     setSettings({ healthEnabled: false });
-                    setHealthMessage("");
+                    setHealthStatus(undefined);
+                    setRequestError(false);
                   }}
                 />
               )}
@@ -120,11 +156,17 @@ export default function Settings() {
                 label="건강 데이터 개인정보 안내"
                 onPress={() => {
                   void openBillingLegalLink("privacy").then((ok) => {
-                    if (!ok) Alert.alert("개인정보 처리방침 링크를 열지 못했어");
+                    if (!ok) Alert.alert("개인정보 처리방침 링크를 열지 못했어요");
                   });
                 }}
               />
             </View>
+            {(!connection.connected ||
+              healthStatus === "unknown" ||
+              requestError ||
+              day.manualSteps !== undefined) && (
+              <ManualSteps key={day.date} saved={day.manualSteps} />
+            )}
             <NotificationSettings />
             <View style={s.block}>
               <Button
@@ -141,7 +183,7 @@ export default function Settings() {
                   value={billing.mode === "mock"}
                   set={(enabled) => {
                     void setBillingMock(enabled).catch(() =>
-                      Alert.alert("결제 모드를 전환하지 못했어"),
+                      Alert.alert("결제 모드를 전환하지 못했어요"),
                     );
                   }}
                 />
@@ -164,7 +206,7 @@ export default function Settings() {
             onPress={() => {
               const v = Number(kg);
               if (v > 0 && Number.isFinite(v)) setSettings({ weight: v });
-              else Alert.alert("체중을 확인해 줘");
+              else Alert.alert("체중을 확인해 주세요");
             }}
           />
         </View>
@@ -180,56 +222,62 @@ export default function Settings() {
             set={(v) => setSettings({ sound: v })}
           />
         </View>
-        <View style={s.block}>
-          <Toggle
-            label="데모 모드"
-            value={prefs.demo}
-            set={(v) => {
-              setDemo(v);
-              count(String(v ? demoSteps : day.steps));
-            }}
-          />
-          {prefs.demo && (
-            <>
-              <Text style={s.tag}>{demoBadge}</Text>
-              <Text style={s.muted}>{demoDetail}</Text>
-              <Text style={s.muted}>
-                오늘 누적 걸음 · 현재 {day.steps.toLocaleString()}보
-              </Text>
-              <TextInput
-                accessibilityLabel="오늘 누적 걸음"
-                style={s.input}
-                keyboardType="number-pad"
-                value={steps}
-                onChangeText={count}
-              />
-              <Text style={s.muted}>새로 늘어난 구간의 분당 걸음</Text>
-              <TextInput
-                accessibilityLabel="분당 걸음"
-                style={s.input}
-                keyboardType="number-pad"
-                value={cadence}
-                onChangeText={pace}
-              />
-              <View style={s.row}>
-                <Button wide label="5,000보 주입" onPress={() => apply(5000)} />
-                <Button
-                  wide
-                  primary
-                  label="입력값 적용"
-                  onPress={() => apply(Number(steps))}
+        {__DEV__ && (
+          <View style={s.block}>
+            <Toggle
+              label="데모 모드"
+              value={prefs.demo}
+              set={(v) => {
+                setDemo(v);
+                count(String(v ? demoSteps : day.steps));
+              }}
+            />
+            {prefs.demo && (
+              <>
+                <Text style={s.tag}>{demoBadge}</Text>
+                <Text style={s.muted}>{demoDetail}</Text>
+                <Text style={s.muted}>
+                  오늘 누적 걸음 · 현재 {day.steps.toLocaleString()}보
+                </Text>
+                <TextInput
+                  accessibilityLabel="오늘 누적 걸음"
+                  style={s.input}
+                  keyboardType="number-pad"
+                  value={steps}
+                  onChangeText={count}
                 />
-              </View>
-            </>
-          )}
-        </View>
+                <Text style={s.muted}>새로 늘어난 구간의 분당 걸음</Text>
+                <TextInput
+                  accessibilityLabel="분당 걸음"
+                  style={s.input}
+                  keyboardType="number-pad"
+                  value={cadence}
+                  onChangeText={pace}
+                />
+                <View style={s.row}>
+                  <Button
+                    wide
+                    label="5,000보 주입"
+                    onPress={() => apply(5000)}
+                  />
+                  <Button
+                    wide
+                    primary
+                    label="입력값 적용"
+                    onPress={() => apply(Number(steps))}
+                  />
+                </View>
+              </>
+            )}
+          </View>
+        )}
         {!prefs.demo && (
           <Button
             label="내 기록 지우기"
             onPress={() =>
               Alert.alert(
-                "내 기록을 지울까?",
-                "이 기기의 접시와 운동 기록, 설정을 모두 지워.",
+                "내 기록을 지울까요?",
+                "이 기기의 접시와 운동 기록, 설정을 모두 지워요.",
                 [
                   { text: "취소", style: "cancel" },
                   {
@@ -251,7 +299,7 @@ export default function Settings() {
             label="이용약관"
             onPress={() => {
               void openBillingLegalLink("terms").then((ok) => {
-                if (!ok) Alert.alert("이용약관 링크를 열지 못했어");
+                if (!ok) Alert.alert("이용약관 링크를 열지 못했어요");
               });
             }}
           />
@@ -259,7 +307,7 @@ export default function Settings() {
             label="개인정보 처리방침"
             onPress={() => {
               void openBillingLegalLink("privacy").then((ok) => {
-                if (!ok) Alert.alert("개인정보 처리방침 링크를 열지 못했어");
+                if (!ok) Alert.alert("개인정보 처리방침 링크를 열지 못했어요");
               });
             }}
           />

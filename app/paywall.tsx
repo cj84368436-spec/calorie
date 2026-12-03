@@ -29,7 +29,7 @@ import { color, space, styles as s } from "../src/ui/theme";
 const product: Record<PlanId, { title: string; period: string }> = {
   monthly: { title: "월간 구독", period: "/ 월" },
   yearly: { title: "연간 구독", period: "/ 년" },
-  receipt: { title: "영수증·테마 팩", period: " · 일회성 구매" },
+  receipt: { title: "영수증 팩", period: " · 일회성 구매" },
 };
 const outcomes: Record<PurchaseOutcome, string> = {
   completed: "구매 권한이 적용되었어요.",
@@ -85,7 +85,7 @@ export default function Paywall() {
         )}
         {trial && (
           <Text style={s.muted}>
-            7일 무료 체험 후 월 {plan.price}에 자동 갱신
+            7일 무료 체험이 끝나면 연 {plan.price}에 자동 갱신돼요.
           </Text>
         )}
         <Pressable
@@ -129,8 +129,9 @@ export default function Paywall() {
                 Pro 구독
               </Text>
               <Text style={s.text}>
-                장기 기록, 접시 위젯, 소각 영수증과 꾸미기 테마를 이용할 수
-                있어요.
+                40종 음식 태우기와 기록은 횟수 제한 없이 무료예요. Pro로
+                중형·대형 위젯과 진열장 전체 기록을 열고, 영수증도 무제한으로
+                공유할 수 있어요.
               </Text>
             </View>
           </View>
@@ -143,10 +144,11 @@ export default function Paywall() {
         </View>
         <View style={s.block}>
           <Text accessibilityRole="header" style={s.head}>
-            영수증·테마 팩
+            영수증 팩
           </Text>
           <Text style={s.text}>
-            영수증 디자인과 꾸미기 테마를 한 번 구매해 계속 사용할 수 있어요.
+            첫 영수증 내보내기는 무료예요. 영수증 팩을 한 번 구매하면 계속
+            저장하고 공유할 수 있어요.
           </Text>
           {purchaseCard("receipt")}
         </View>

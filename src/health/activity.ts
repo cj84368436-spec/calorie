@@ -145,5 +145,7 @@ export function activityKcal(day: DayLog, kg: number) {
   const legacy = !day.healthMinutes
     ? stepsKcal(day.steps, kg, day.runningSteps)
     : 0;
-  return sum + legacy;
+  // 수동 입력은 하루 누계다. 센서에 아직 없는 걸음만 걷기 열량으로 보충한다.
+  const additionalSteps = Math.max(0, (day.manualSteps ?? 0) - day.steps);
+  return sum + legacy + stepsKcal(additionalSteps, kg);
 }

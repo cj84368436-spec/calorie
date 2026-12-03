@@ -1,5 +1,5 @@
 // 완료 내역을 영수증으로 미리 보고 저장하거나 공유한다.
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -8,7 +8,7 @@ import {
   Text,
   View,
 } from "react-native";
-import { router, useLocalSearchParams } from "expo-router";
+import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { Skia, loadData, type SkTypeface } from "@shopify/react-native-skia";
 import { receiptData, type ReceiptData } from "../src/receipt/receiptData";
 import {
@@ -18,6 +18,7 @@ import {
 } from "../src/receipt/renderReceipt";
 import {
   exportReceipt,
+  hasUsedFreeReceiptExport,
   ReceiptPermissionError,
   type ReceiptAction,
 } from "../src/receipt/exportReceipt";
@@ -30,18 +31,13 @@ import { demoReceiptNotice } from "../src/legal/notices";
 export default function Receipt() {
   const { date: param } = useLocalSearchParams<{ date?: string }>();
   const book = useDayLog();
-  const { pro, receipt } = usePro();
   const date = param ?? book.date;
-  const entitled = pro || receipt;
-  const data = useMemo(
-    () => (entitled ? receiptData(book, date) : null),
-    [book, date, entitled],
-  );
+  const data = useMemo(() => receiptData(book, date), [book, date]);
 
   return (
     <Page>
       <View style={s.bar}>
-        <Text style={s.title}>소각 영수증</Text>
+        <Text style={s.title}>태우기 영수증</Text>
         <Button
           label="닫기"
           onPress={() => {
@@ -50,21 +46,11 @@ export default function Receipt() {
           }}
         />
       </View>
-      {!entitled ? (
-        <View style={s.body}>
-          <Text style={s.text}>
-            영수증 팩이나 Pro로 소각 영수증을 만들 수 있어.
-          </Text>
-          <Button
-            label="영수증 팩과 Pro 보기"
-            onPress={() => router.push("/paywall")}
-          />
-        </View>
-      ) : data ? (
+      {data ? (
         <ReceiptPreview data={data} demo={book.settings.demo} />
       ) : (
         <View style={s.body}>
-          <Text style={s.text}>이 날짜에 소각 완료한 음식이 없어.</Text>
+          <Text style={s.text}>이 날짜에 태우기를 완료한 음식이 없어요.</Text>
         </View>
       )}
     </Page>
@@ -76,6 +62,21 @@ function ReceiptPreview({ data, demo }: { data: ReceiptData; demo: boolean }) {
   const [fontError, setFontError] = useState(false);
   const [font, setFont] = useState<SkTypeface>();
   const [busy, setBusy] = useState(false);
+  const { pro, receipt } = usePro();
+  const paid = pro || receipt;
+  const [freeUsed, setFreeUsed] = useState<boolean>();
+  const refreshQuota = useCallback(async () => {
+    try {
+      setFreeUsed(await hasUsedFreeReceiptExport());
+    } catch {
+      setFreeUsed(undefined);
+    }
+  }, []);
+  useFocusEffect(
+    useCallback(() => {
+      void refreshQuota();
+    }, [refreshQuota]),
+  );
   const inFlight = useRef(false);
   const [attempt, retry] = useState(0);
   const [preview, setPreview] = useState<{
@@ -113,27 +114,29 @@ function ReceiptPreview({ data, demo }: { data: ReceiptData; demo: boolean }) {
   const png =
     preview?.data === data && preview.theme === theme ? preview.png : undefined;
   async function run(action: ReceiptAction) {
-    if (!png || inFlight.current) return;
+    if (demo || !png || inFlight.current) return;
     inFlight.current = true;
     setBusy(true);
     try {
-      await exportReceipt(data.date, png, action);
-      if (action === "save") Alert.alert("영수증을 사진에 저장했어.");
+      const outcome = await exportReceipt(data.date, png, action);
+      if (outcome === "exported" && action === "save")
+        Alert.alert("영수증을 사진에 저장했어요.");
     } catch (error) {
       if (error instanceof ReceiptPermissionError) {
         Alert.alert(
-          "사진 저장 권한이 필요해.",
-          "기기 설정에서 사진 저장을 허용해 줘.",
+          "사진 저장 권한이 필요해요.",
+          "기기 설정에서 사진 저장을 허용해 주세요.",
         );
       } else {
         Alert.alert(
           action === "save"
-            ? "영수증을 저장하지 못했어."
-            : "영수증을 공유하지 못했어.",
-          "잠시 후 다시 시도해 줘.",
+            ? "영수증을 저장하지 못했어요."
+            : "영수증을 공유하지 못했어요.",
+          "잠시 후 다시 시도해 주세요.",
         );
       }
     } finally {
+      await refreshQuota();
       inFlight.current = false;
       setBusy(false);
     }
@@ -157,7 +160,7 @@ function ReceiptPreview({ data, demo }: { data: ReceiptData; demo: boolean }) {
       </View>
       {fontError || png === null ? (
         <>
-          <Text style={s.text}>영수증 미리보기를 만들지 못했어.</Text>
+          <Text style={s.text}>영수증 미리보기를 만들지 못했어요.</Text>
           <Button
             label="다시 만들기"
             onPress={() => retry((value) => value + 1)}
@@ -171,7 +174,7 @@ function ReceiptPreview({ data, demo }: { data: ReceiptData; demo: boolean }) {
       ) : (
         <>
           <Image
-            accessibilityLabel={`${data.date} 소각 영수증, 완료 음식 합계 ${Math.round(data.total)} 킬로칼로리`}
+            accessibilityLabel={`${data.date} 태우기 영수증, 완료 음식 합계 ${Math.round(data.total)} 킬로칼로리`}
             source={{ uri: `data:image/png;base64,${png}` }}
             style={{
               width: "100%",
@@ -190,8 +193,22 @@ function ReceiptPreview({ data, demo }: { data: ReceiptData; demo: boolean }) {
               color={color.accent}
               accessibilityLabel="영수증 내보내는 중"
             />
+          ) : !paid && freeUsed ? (
+            <>
+              <Text style={s.muted}>
+                무료 내보내기를 사용했어요. 영수증 팩이나 Pro로 계속 저장하고 공유할 수 있어요.
+              </Text>
+              <Button
+                primary
+                label="영수증 팩과 Pro 보기"
+                onPress={() => router.push("/paywall")}
+              />
+            </>
           ) : (
             <>
+              {!paid && freeUsed === false && (
+                <Text style={s.muted}>첫 영수증 내보내기는 무료예요.</Text>
+              )}
               <Button
                 primary
                 label="사진에 저장"

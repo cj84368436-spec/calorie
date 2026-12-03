@@ -1,4 +1,4 @@
-// 오늘 전체 소각률을 6px 게이지에 보간한다.
+// 태우기 진행률을 게이지에 보간한다.
 import { useEffect } from "react";
 import { View } from "react-native";
 import Animated, {
@@ -29,6 +29,7 @@ export function Gauge({
     <View
       accessible
       accessibilityRole="progressbar"
+      accessibilityLabel="태우기 진행률"
       accessibilityValue={{ min: 0, max: 100, now: Math.round(percent) }}
       style={{
         height: size.gauge,

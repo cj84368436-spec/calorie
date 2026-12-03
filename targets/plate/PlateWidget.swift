@@ -12,9 +12,25 @@ private struct Snapshot: Decodable {
     let date: String
     let pro: Bool
     let proExpiresAt: Double?
+    let burnedPercent: Int
+    let remaining: Int
+    let foods: [Food]
+}
+
+private struct LegacySnapshot: Decodable {
+    let date: String
+    let pro: Bool
+    let proExpiresAt: Double?
     let percent: Int
     let remaining: Int
     let foods: [Food]
+
+    var snapshot: Snapshot? {
+        guard (0...100).contains(percent), remaining >= 0 else { return nil }
+        let progress = foods.isEmpty ? 0 : min(remaining > 0 ? 99 : 100, 100 - percent)
+        return Snapshot(date: date, pro: pro, proExpiresAt: proExpiresAt,
+                        burnedPercent: progress, remaining: remaining, foods: foods)
+    }
 }
 
 private struct Entry: TimelineEntry {
@@ -32,8 +48,15 @@ private struct Provider: TimelineProvider {
     func placeholder(in context: Context) -> Entry { Entry(date: Date(), snapshot: nil) }
 
     private func read() -> Snapshot? {
-        guard let text = UserDefaults(suiteName: "group.app.calorie.plate")?.string(forKey: "calorie.widget.v1") else { return nil }
-        return try? JSONDecoder().decode(Snapshot.self, from: Data(text.utf8))
+        guard let storage = UserDefaults(suiteName: "group.app.calorie.plate") else { return nil }
+        let decoder = JSONDecoder()
+        if let text = storage.string(forKey: "calorie.widget.v2"),
+           let snapshot = try? decoder.decode(Snapshot.self, from: Data(text.utf8)),
+           (0...100).contains(snapshot.burnedPercent), snapshot.remaining >= 0 {
+            return snapshot
+        }
+        guard let text = storage.string(forKey: "calorie.widget.v1") else { return nil }
+        return (try? decoder.decode(LegacySnapshot.self, from: Data(text.utf8)))?.snapshot
     }
 
     func getSnapshot(in context: Context, completion: @escaping (Entry) -> Void) {
@@ -58,10 +81,11 @@ private struct FoodImage: View {
     var size: CGFloat
 
     var body: some View {
-        if UIImage(named: id) != nil {
-            Image(id).resizable().scaledToFit().frame(width: size, height: size)
+        let asset = id.hasPrefix("starter_") ? String(id.dropFirst("starter_".count)) : id
+        if UIImage(named: asset) != nil {
+            Image(asset).resizable().scaledToFit().frame(width: size, height: size)
         } else {
-            Image(systemName: "fork.knife").frame(width: size, height: size)
+            Image(systemName: "questionmark.circle").frame(width: size, height: size)
         }
     }
 }
@@ -102,27 +126,22 @@ private struct PlateView: View {
         return "\(month)월 \(day)일"
     }
 
-    private func percent(of snapshot: Snapshot) -> Int {
-        min(100, max(0, snapshot.percent))
-    }
-
     private func isDone(_ snapshot: Snapshot) -> Bool {
-        !snapshot.foods.isEmpty && percent(of: snapshot) == 0
+        !snapshot.foods.isEmpty && snapshot.burnedPercent == 100
     }
 
     private func headline(_ snapshot: Snapshot) -> String {
         if !isToday { return "지난 접시" }
         if snapshot.foods.isEmpty { return "비어 있는 접시" }
-        if isDone(snapshot) { return "오늘 접시 다 태움" }
-        return "잔량 \(percent(of: snapshot))%"
+        return "태우기 \(snapshot.burnedPercent)%"
     }
 
     private func detail(_ snapshot: Snapshot) -> String {
-        if !isToday { return "앱에서 오늘 접시를 확인해 줘" }
-        if snapshot.foods.isEmpty { return "음식을 담아 시작해 봐" }
-        if isDone(snapshot) { return "소각 영수증을 남겨 봐" }
-        let food = snapshot.foods.first?.name ?? "잔량"
-        return "\(food) · \(snapshot.remaining) kcal 남음"
+        if !isToday { return "앱에서 오늘 접시를 확인하세요" }
+        if snapshot.foods.isEmpty { return "음식을 담아 보세요" }
+        if isDone(snapshot) { return "태우기 영수증을 확인하세요" }
+        let food = snapshot.foods.first?.name ?? "음식"
+        return "\(food) · \(snapshot.remaining) kcal 남았어요"
     }
 
     var body: some View {
@@ -156,11 +175,11 @@ private struct PlateView: View {
                         FoodImage(id: food.id, size: family == .systemLarge ? 76 : 32)
                         Text(food.name).font(.caption).lineLimit(1)
                     }
-                } else if snapshot.foods.isEmpty {
-                    Text(isToday ? "음식을 담아 시작해 봐" : detail(snapshot)).font(.caption)
                 }
-                if family != .systemSmall {
-                    Text(isToday ? "\(snapshot.remaining) kcal 남음" : detail(snapshot)).font(.subheadline)
+                if !isToday || snapshot.foods.isEmpty || isDone(snapshot) {
+                    Text(detail(snapshot)).font(.caption)
+                } else if family != .systemSmall {
+                    Text("태울 칼로리 \(snapshot.remaining) kcal").font(.subheadline)
                 }
             } else {
                 Text("접시 열기").font(.headline)
@@ -176,13 +195,7 @@ private struct PlateView: View {
     @ViewBuilder
     private var inlineView: some View {
         if let snapshot = entry.snapshot {
-            if isDone(snapshot) {
-                Text("오늘 접시 다 태움")
-            } else if snapshot.foods.isEmpty {
-                Text("접시가 비어 있어")
-            } else {
-                Text(headline(snapshot)).privacySensitive()
-            }
+            Text(headline(snapshot)).privacySensitive()
         } else {
             Text("접시 열기")
         }
@@ -193,11 +206,12 @@ private struct PlateView: View {
         if let snapshot = entry.snapshot, isToday {
             if isDone(snapshot) {
                 Gauge(value: 1) {
-                    Text("완료")
+                    Text("태우기 완료")
                 } currentValueLabel: {
-                    Image(systemName: "checkmark")
+                    Text("100%")
                 }
                 .gaugeStyle(.accessoryCircularCapacity)
+                .privacySensitive()
             } else if snapshot.foods.isEmpty {
                 Gauge(value: 0) {
                     Text("빈 접시")
@@ -206,10 +220,10 @@ private struct PlateView: View {
                 }
                 .gaugeStyle(.accessoryCircularCapacity)
             } else {
-                Gauge(value: Double(percent(of: snapshot)) / 100) {
-                    Text("잔량")
+                Gauge(value: Double(snapshot.burnedPercent) / 100) {
+                    Text("태우기 진행률")
                 } currentValueLabel: {
-                    Text("\(percent(of: snapshot))%")
+                    Text("\(snapshot.burnedPercent)%")
                 }
                 .gaugeStyle(.accessoryCircularCapacity)
                 .privacySensitive()
@@ -221,7 +235,7 @@ private struct PlateView: View {
                 Image(systemName: "flame")
             }
             .gaugeStyle(.accessoryCircularCapacity)
-            .accessibilityLabel(entry.snapshot == nil ? "접시 열기" : "지난 접시 · 앱에서 확인")
+            .accessibilityLabel(entry.snapshot == nil ? "접시 열기" : "지난 접시 · 앱에서 확인하세요")
         }
     }
 
@@ -230,7 +244,7 @@ private struct PlateView: View {
         if let snapshot = entry.snapshot {
             VStack(alignment: .leading, spacing: 1) {
                 Text(title).font(.caption2)
-                Text(headline(snapshot)).font(.headline)
+                Text(headline(snapshot)).font(.headline).privacySensitive()
                 Text(detail(snapshot)).font(.caption2).lineLimit(1).privacySensitive()
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
@@ -239,7 +253,7 @@ private struct PlateView: View {
             VStack(alignment: .leading, spacing: 1) {
                 Text("오늘의 접시").font(.caption2)
                 Text("접시 열기").font(.headline)
-                Text("앱에서 걸음으로 소각을 시작해 봐").font(.caption2).lineLimit(1)
+                Text("앱에서 태우기를 시작하세요").font(.caption2).lineLimit(1)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         }
@@ -253,7 +267,7 @@ struct PlateWidget: Widget {
             PlateView(entry: entry)
         }
         .configurationDisplayName("오늘의 접시")
-        .description("접시에 남은 음식과 잔량을 확인하세요. 잠금화면 위젯과 소형 홈 위젯은 무료이고, 중형과 대형 홈 위젯은 Pro에서 열 수 있어요.")
+        .description("접시에 남은 음식과 태우기 진행률을 확인하세요. 잠금화면 위젯과 소형 홈 위젯은 무료이고, 중형과 대형 홈 위젯은 Pro에서 열 수 있어요.")
         .supportedFamilies([
             .systemSmall, .systemMedium, .systemLarge,
             .accessoryCircular, .accessoryRectangular, .accessoryInline,

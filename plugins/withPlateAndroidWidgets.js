@@ -9,7 +9,7 @@ module.exports = (config) =>
     ].map(([name, label, width, height]) => ({
       name,
       label,
-      description: "접시의 소각 진행 상황을 확인하세요.",
+      description: "접시의 태우기 진행률을 확인하세요.",
       minWidth: width === 2 ? "110dp" : "250dp",
       minHeight: height === 2 ? "110dp" : "250dp",
       targetCellWidth: width,

@@ -50,7 +50,7 @@
       [
         "@kingstinct/react-native-healthkit",
         {
-          "NSHealthShareUsageDescription": "오늘 걸음, 오른 층수, 운동 기록을 읽어 소각량을 계산합니다.",
+          "NSHealthShareUsageDescription": "오늘 걸음 수, 오른 층수, 운동 기록을 읽어 접시의 태우기 진행률을 계산합니다.",
           "NSHealthUpdateUsageDescription": false,
           "background": false
         }
@@ -60,7 +60,7 @@
         "expo-media-library",
         {
           "photosPermission": false,
-          "savePhotosPermission": "소각 영수증을 사진에 저장할 수 있도록 허용해 주세요.",
+          "savePhotosPermission": "태우기 영수증을 사진에 저장할 수 있도록 허용해 주세요.",
           "granularPermissions": []
         }
       ],

@@ -41,7 +41,7 @@ test("데모는 실제 접시를 읽지 않고 샘플만 진행하며 실제 기
     demoFoods.map((f) => f.foodId),
   );
 
-  const burned = updateDay(demo, { ...day, steps: 30000 }, 100, true);
+  const burned = updateDay(demo, { ...day, steps: 30000 }, 100);
   assert.equal(burned.days[burned.date].percent, 100);
   assert.equal(burned.completedUids[burned.date].length, 3);
   assert.equal(receiptData(burned, burned.date)?.total, 1080);
@@ -82,7 +82,6 @@ test("어제 운동이 늦게 도착해도 어제 카드만 발행하고 오늘 
     today.days[date],
     sample,
     now.getTime(),
-    false,
   );
   assert.equal(corrected.date, "2026-12-01");
   assert.equal(corrected.days[corrected.date].steps, 0);

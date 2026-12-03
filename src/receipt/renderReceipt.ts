@@ -100,11 +100,11 @@ export function renderReceipt(
 
   const center = receiptWidth / 2;
   text("칼로리", center, 261, 38, { align: "center", ink: color.accent });
-  text("소각 영수증", center, 364, 82, { align: "center" });
+  text("태우기 영수증", center, 364, 82, { align: "center" });
   text(receipt.date, center, 437, 37, { align: "center", ink: color.muted });
   rule(496);
 
-  text("소각 완료 음식", left, 565, 38);
+  text("태운 음식", left, 565, 38);
   text("kcal", right, 565, 34, { align: "right", ink: color.muted });
   rule(596);
 
@@ -129,13 +129,13 @@ export function renderReceipt(
   });
 
   rule(1195);
-  text("완료 음식 합계", left, 1287, 43);
+  text("태운 칼로리 합계", left, 1287, 43);
   text(`${number(receipt.total)} kcal`, right, 1289, 56, {
     align: "right",
     ink: color.accent,
   });
   rule(1327);
-  text("하루 소각률", left, 1397, 35, { ink: color.muted });
+  text("하루 태우기 진행률", left, 1397, 35, { ink: color.muted });
   text(
     `${receipt.percent >= 100 ? 100 : Math.floor(receipt.percent)}%`,
     right,
@@ -159,9 +159,10 @@ export function renderReceipt(
     paint,
   );
   paint.setStyle(PaintStyle.Fill);
-  text(receipt.percent >= 100 ? "소각 완료" : "음식 소각 완료", 0, 22, 60, {
+  text(receipt.percent >= 100 ? "태우기 완료" : "음식 태우기 완료", 0, 22, 54, {
     align: "center",
     ink: color.success,
+    maxWidth: 430,
   });
   canvas.restore();
 

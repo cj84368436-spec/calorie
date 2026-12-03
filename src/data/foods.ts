@@ -322,14 +322,85 @@ export const foods = [
   },
 ];
 export type Food = (typeof foods)[number];
-const unknownFood: Food = {
-  ...foods[0],
+export type UnknownFood = Omit<Food, "kcal"> & { kcal: null };
+export type DisplayFood = Food | UnknownFood;
+
+const byId = new Map(foods.map((food) => [food.id, food]));
+
+function serving(id: string, unit: string, kcal: number): Food {
+  return { ...catalogFood(id), id: "starter_" + id, unit, kcal };
+}
+
+function catalogFood(id: string): Food {
+  const food = byId.get(id);
+  if (!food) throw new Error("Unknown catalog food: " + id);
+  return food;
+}
+
+export const starterFoods: Food[] = [
+  catalogFood("americano"),
+  serving("chocolate_bar", "¼개", 63),
+  catalogFood("macaron"),
+  serving("cookie", "1개", 100),
+  serving("cola", "250ml", 105),
+  serving("nugget", "3개", 138),
+  serving("pizza", "½조각", 140),
+  catalogFood("bungeoppang"),
+  catalogFood("cafe_latte"),
+  catalogFood("triangle_gimbap"),
+  catalogFood("tanghulu"),
+  catalogFood("chicken_fried"),
+];
+
+for (const food of starterFoods) byId.set(food.id, food);
+
+const unknownFood: UnknownFood = {
   id: "unknown",
   name: "알 수 없는 음식",
-  unit: "1개",
+  unit: "",
   cat: "기타",
-  kcal: 0,
+  kcal: null,
+  icon: require("../../assets/foods/unknown.png") as number,
 };
-export function foodById(id: string) {
-  return foods.find((food) => food.id === id) ?? unknownFood;
+const customIcon = require("../../assets/foods/custom.png") as number;
+const customPrefix = "custom:";
+export const customFoodNameLimit = 40;
+
+export function makeCustomFood(rawName: string, kcal: number): Food | undefined {
+  const name = rawName.trim();
+  if (
+    !name ||
+    name.length > customFoodNameLimit ||
+    !Number.isSafeInteger(kcal) ||
+    kcal < 1 ||
+    kcal > 9999
+  )
+    return undefined;
+  try {
+    const id = customPrefix + kcal + ":" + encodeURIComponent(name);
+    return { id, name, kcal, unit: "1인분", cat: "직접 입력", icon: customIcon };
+  } catch {
+    return undefined;
+  }
+}
+
+export function foodById(id: string): DisplayFood {
+  const indexed = byId.get(id);
+  if (indexed) return indexed;
+  if (typeof id === "string" && id.startsWith(customPrefix)) {
+    const parts = id.split(":");
+    if (parts.length === 3) {
+      try {
+        const food = makeCustomFood(decodeURIComponent(parts[2]), Number(parts[1]));
+        if (food?.id === id) return food;
+      } catch {
+        return unknownFood;
+      }
+    }
+  }
+  return unknownFood;
+}
+
+export function foodCalorieLabel(food: DisplayFood) {
+  return food.kcal === null ? "칼로리 확인 필요" : food.kcal + " kcal";
 }

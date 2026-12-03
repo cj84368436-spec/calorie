@@ -9,6 +9,7 @@ import {
   emptyBook,
   updateDay,
   discardItem,
+  removeWorkout,
   type Book,
   type DayLog,
   type Settings,
@@ -28,6 +29,10 @@ import { load, save } from "./storage";
 let book = emptyBook();
 let ready = false;
 let realBeforeDemo: Book | undefined;
+// 운동을 취소할 수 있는 동안에는 해당 완료에 대한 시스템 알림도 보류한다.
+let lastWorkout: { id: string; before: DayLog } | undefined;
+let undoTimer: ReturnType<typeof setTimeout> | undefined;
+
 export function refreshSurfaces() {
   if (!ready) return;
   // 위젯에는 실기록만 게시하고 데모 중에는 알림 예약을 중지한다.
@@ -37,8 +42,8 @@ export function refreshSurfaces() {
       getAccess().pro,
       getAccess().proExpiresAt,
     ),
-    syncNotifications(book),
   ];
+  if (!lastWorkout) tasks.push(syncNotifications(book));
   void Promise.allSettled(tasks).then((results) => {
     if (__DEV__ && results.some((r) => r.status === "rejected"))
       console.warn("위젯 또는 알림 갱신 실패");
@@ -59,7 +64,7 @@ function commit(next: Book, feedback = true) {
   if (realBeforeDemo) return;
   refreshSurfaces();
   void save(book).catch(() =>
-    Alert.alert("저장 공간을 확인해 줘", "기록을 다시 저장할게.", [
+    Alert.alert("저장 공간을 확인해 주세요", "기록을 다시 저장할게요.", [
       { text: "다시 저장", onPress: () => commit({ ...book }) },
     ]),
   );
@@ -78,35 +83,30 @@ async function bootstrap() {
   // 이전 버전에서 저장된 디버그 플래그로 실데이터를 계속 덮어쓰지 않는다.
   saved = { ...saved, settings: { ...saved.settings, demo: false } };
   const now = new Date();
-  saved = correctRecentCadence(saved, now, getAccess().pro);
+  saved = correctRecentCadence(saved, now);
   if (saved.settings.healthEnabled && saved.date === yesterdayKey(now)) {
     const day = saved.days[saved.date];
     const snapshot = await readHealth(day, saved.settings.weight);
-    saved = updateDay(
-      saved,
-      { ...day, ...snapshot },
-      now.getTime(),
-      getAccess().pro,
-    );
+    saved = updateDay(saved, { ...day, ...snapshot }, now.getTime());
   }
+  // 기존 무료 한도에 묶인 당일 걸음도 새 정책으로 즉시 배분한다.
+  if (saved.date === dateKey(now))
+    saved = updateDay(saved, saved.days[saved.date], now.getTime());
   ready = true;
-  commit(advance(saved, now, true, getAccess().pro), false);
+  commit(advance(saved, now, true), false);
   let lastPro = getAccess().pro;
   let lastExpiry = getAccess().proExpiresAt;
   subscribeBilling(() => {
     const pro = getAccess().pro;
-    if (pro !== lastPro) {
-      lastPro = pro;
-      editDay((d) => d);
-    }
-    if (lastExpiry !== getAccess().proExpiresAt || realBeforeDemo)
+    if (pro !== lastPro || lastExpiry !== getAccess().proExpiresAt)
       refreshSurfaces();
+    lastPro = pro;
     lastExpiry = getAccess().proExpiresAt;
   });
 }
 export function eraseRecords() {
   if (realBeforeDemo) return;
-  commit(advance(emptyBook(), new Date(), true, getAccess().pro));
+  commit(advance(emptyBook(), new Date(), true));
 }
 export function tick() {
   if (!ready) return;
@@ -115,7 +115,7 @@ export function tick() {
     commit(demoBookFor(book), false);
     return;
   }
-  commit(advance(book, new Date(), false, getAccess().pro));
+  commit(advance(book, new Date(), false));
 }
 function activityChanged(day: DayLog, value: StepSnapshot) {
   return (Object.keys(value) as (keyof StepSnapshot)[]).some(
@@ -143,16 +143,7 @@ export async function pollSteps(includeYesterday = false) {
         book.days[prior.date] === prior &&
         activityChanged(prior, previous)
       ) {
-        commit(
-          reconcileYesterday(
-            book,
-            prior,
-            previous,
-            Date.now(),
-            getAccess().pro,
-          ),
-          false,
-        );
+        commit(reconcileYesterday(book, prior, previous, Date.now()), false);
       }
     }
   }
@@ -165,9 +156,7 @@ export async function pollSteps(includeYesterday = false) {
     book.days[book.date] === active
   ) {
     if (activityChanged(active, value))
-      commit(
-        updateDay(book, { ...active, ...value }, Date.now(), getAccess().pro),
-      );
+      commit(updateDay(book, { ...active, ...value }, Date.now()));
   }
   const closedDate = day.date;
   tick();
@@ -179,7 +168,7 @@ export async function pollSteps(includeYesterday = false) {
     await pollSteps();
 }
 export function setDemo(enabled: boolean) {
-  if (enabled === !!realBeforeDemo) return;
+  if ((enabled && !__DEV__) || enabled === !!realBeforeDemo) return;
   if (enabled) {
     tick();
     // 실제 기록은 메모리에만 붙잡아 두고 저장하지 않는다.
@@ -190,10 +179,9 @@ export function setDemo(enabled: boolean) {
     const real = realBeforeDemo;
     realBeforeDemo = undefined;
     const now = new Date();
-    const pro = getAccess().pro;
-    const restored = advance(real, now, false, pro);
+    const restored = advance(real, now, false);
     commit(
-      updateDay(restored, restored.days[restored.date], now.getTime(), pro),
+      updateDay(restored, restored.days[restored.date], now.getTime()),
       false,
     );
     void pollSteps();
@@ -202,16 +190,17 @@ export function setDemo(enabled: boolean) {
 function editDay(fn: (d: DayLog) => DayLog, change: Partial<Book> = {}) {
   tick();
   const next = { ...book, ...change };
-  const updated = updateDay(
-    next,
-    fn(next.days[next.date]),
-    Date.now(),
-    getAccess().pro,
-  );
+  const updated = updateDay(next, fn(next.days[next.date]), Date.now());
   commit(updated);
 }
 export function setSettings(patch: Partial<Settings>) {
-  editDay((d) => d, { settings: { ...book.settings, ...patch } });
+  tick();
+  const next = { ...book, settings: { ...book.settings, ...patch } };
+  commit(
+    patch.weight !== undefined && patch.weight !== book.settings.weight
+      ? updateDay(next, next.days[next.date], Date.now())
+      : next,
+  );
 }
 export function addFood(food: Food, qty: number, onboarding = false) {
   if (onboarding && book.settings.onboarded) return;
@@ -236,6 +225,11 @@ export function addFood(food: Food, qty: number, onboarding = false) {
     onboarding ? { settings: { ...book.settings, onboarded: true } } : {},
   );
 }
+export function setManualSteps(steps: number) {
+  if (!Number.isSafeInteger(steps) || steps < 0) return;
+  editDay((day) => ({ ...day, manualSteps: steps }));
+}
+
 export function inject(steps: number, cadence: number) {
   if (!book.settings.demo || !Number.isSafeInteger(steps) || steps < 0) return;
   editDay((d) => {
@@ -259,35 +253,46 @@ export function inject(steps: number, cadence: number) {
 }
 export function workout(type: Workout, min: number) {
   tick();
-  if (
-    book.days[book.date].workouts.reduce((n, w) => n + w.min, 0) + min >
-    180
-  ) {
-    Alert.alert("오늘 운동은 180분까지");
+  const day = book.days[book.date];
+  if (!Number.isSafeInteger(min) || min <= 0) return;
+  if (day.workouts.reduce((sum, w) => sum + w.min, 0) + min > 180) {
+    Alert.alert("하루 운동은 180분까지 기록할 수 있어요.");
     return;
   }
-  editDay(
-    (d) => ({
-      ...d,
-      workouts: [
-        ...d.workouts,
-        {
-          type,
-          min,
-          kcal: kcalPerMinute(type, book.settings.weight) * min,
-          at: Date.now(),
-        },
-      ],
-    }),
-    { lastMinutes: { ...book.lastMinutes, [type]: min } },
-  );
+  const at = Date.now();
+  const id = at + "-" + Math.random().toString(36).slice(2);
+  const session = {
+    id,
+    type,
+    min,
+    kcal: kcalPerMinute(type, book.settings.weight) * min,
+    at,
+  };
+  lastWorkout = { id, before: day };
+  clearTimeout(undoTimer);
+  undoTimer = setTimeout(() => {
+    lastWorkout = undefined;
+    refreshSurfaces();
+  }, 3000);
+  editDay((d) => ({ ...d, workouts: [...d.workouts, session] }), {
+    lastMinutes: { ...book.lastMinutes, [type]: min },
+  });
+  return id;
+}
+
+export function undoWorkout(id: string) {
+  if (lastWorkout?.id !== id) return;
+  clearTimeout(undoTimer);
+  const { before } = lastWorkout;
+  lastWorkout = undefined;
+  commit(removeWorkout(book, before, id, Date.now()), false);
 }
 export function choose(uid: string) {
   editDay((d) => ({ ...d, selected: uid }));
 }
 export function discard(uid: string) {
   tick();
-  commit(discardItem(book, uid, getAccess().pro));
+  commit(discardItem(book, uid));
 }
 export function useDayLog() {
   return useSyncExternalStore(subscribe, () => book);

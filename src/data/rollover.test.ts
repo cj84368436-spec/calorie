@@ -24,14 +24,13 @@ function item(uid: string, burned: number, days = 3): Item {
     days,
   };
 }
-function plate(items: Item[], steps: number, pro = false) {
+function plate(items: Item[], steps: number) {
   const book = emptyBook(date);
   book.settings.weight = 70;
   return updateDay(
     book,
     { ...book.days[date], carried: true, items, steps },
     100,
-    pro,
   );
 }
 test("단독 미완 음식을 버리면 분모·분자와 소각률은 0이다", () => {
@@ -90,11 +89,11 @@ test("06시 이월은 한 번만 할인하고 가장 오래된 초과분을 한 
   assert.equal(next.days[next.date].items[0].days, 2);
 });
 test("한 번에 여러 음식을 완료해도 음식 인스턴스마다 카드 한 장을 저장한다", () => {
-  const book = plate([item("1", 0), item("2", 0)], 5000, true);
+  const book = plate([item("1", 0), item("2", 0)], 5000);
   assert.equal(book.showcase.length, 2);
   assert.ok(book.days[date].completionUid);
   assert.deepEqual(
-    updateDay(book, book.days[date], 300, true).showcase,
+    updateDay(book, book.days[date], 300).showcase,
     book.showcase,
   );
 });

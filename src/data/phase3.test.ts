@@ -9,7 +9,6 @@ import {
   demoBadge,
   demoDetail,
   demoReceiptNotice,
-  onboardingDemoNotice,
   safetyNotice,
 } from "../legal/notices";
 import {
@@ -20,15 +19,13 @@ import {
 
 const read = (file: string) => readFileSync(path.join(process.cwd(), file), "utf8");
 
-test("안전 고지와 데모 문구는 심사에 쓰는 한 문장으로 고정한다", () => {
+test("안전 고지와 개발용 데모 문구를 확인한다", () => {
   assert.equal(
     safetyNotice,
     "칼로리 소모량은 추정치이며 의료적 조언을 대신하지 않습니다. 무리한 운동은 전문가와 상담하세요.",
   );
-  assert.match(onboardingDemoNotice, /가상의 걸음/);
-  assert.match(onboardingDemoNotice, /반영되지 않/);
-  assert.equal(demoBadge, "심사용 데모 모드 진행 중");
-  assert.match(demoDetail, /바뀌지 않고/);
+  assert.equal(demoBadge, "개발용 데모 모드 진행 중");
+  assert.match(demoDetail, /이 세션에서만/);
   assert.match(demoReceiptNotice, /저장·공유는 할 수 없/);
 });
 
@@ -180,11 +177,13 @@ test("iOS 위젯은 잠금화면 3종을 무료로 열고 Live Activity를 쓰�
   assert.match(widget, /isExcludedFromBackup|isAccessory/);
   assert.match(widget, /group\.app\.calorie\.plate/);
   assert.match(widget, /calorie\.widget\.v1/);
-  assert.match(widget, /잔량/);
-  assert.match(widget, /오늘 접시 다 태움/);
+  assert.match(widget, /calorie\.widget\.v2/);
+  assert.match(widget, /태우기 진행률/);
+  assert.match(widget, /Double\(snapshot\.burnedPercent\) \/ 100/);
+  assert.match(widget, /family == \.systemSmall \|\| family\.isAccessory/);
+  assert.match(widget, /questionmark\.circle/);
   assert.match(widget, /지난 접시|앱에서 확인/);
   assert.doesNotMatch(widget, /ActivityConfiguration|LiveActivity/);
-  assert.match(widget, /systemSmall/);
 });
 
 test("EAS 프로필은 세 단계이고 스토어 식별자나 프로젝트 ID를 임의로 넣지 않는다", () => {

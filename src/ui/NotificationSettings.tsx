@@ -10,9 +10,9 @@ import { setSettings, useDayLog } from "../store/useDayLog";
 import { color, styles as s } from "./theme";
 
 const labels: ReadonlyArray<{ kind: NotificationKind; label: string }> = [
-  { kind: "carry", label: "이월 음식 · 오전 8:30" },
-  { kind: "outstanding", label: "남은 소각량 · 오후 7:00" },
-  { kind: "complete", label: "소각 완료 · 하루 한 번" },
+  { kind: "carry", label: "어제 접시에서 옮긴 음식 · 오전 8:30" },
+  { kind: "outstanding", label: "태울 칼로리 · 오후 7:00" },
+  { kind: "complete", label: "태우기 완료 · 하루 한 번" },
 ];
 
 export function NotificationSettings() {
@@ -52,13 +52,13 @@ export function NotificationSettings() {
         });
       } else {
         Alert.alert(
-          "알림이 꺼져 있어",
-          "기기 설정에서 칼로리 알림을 허용해 줘.",
+          "알림이 꺼져 있어요",
+          "기기 설정에서 칼로리 알림을 허용해 주세요.",
         );
       }
     } catch {
       if (mounted.current)
-        Alert.alert("알림을 켜지 못했어", "잠시 후 다시 시도해 줘.");
+        Alert.alert("알림을 켜지 못했어요", "잠시 후 다시 시도해 주세요.");
     } finally {
       requesting.current = false;
       if (mounted.current) setPending(false);
