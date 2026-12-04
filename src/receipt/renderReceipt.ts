@@ -7,6 +7,7 @@ import {
 } from "@shopify/react-native-skia";
 import { foodById } from "../data/foods";
 import { color as palette } from "../ui/theme";
+import type { ReceiptDesign } from "./designs";
 import type { ReceiptData } from "./receiptData";
 
 export const receiptWidth = 1080;
@@ -18,7 +19,7 @@ const number = (value: number) => Math.round(value).toLocaleString("ko-KR");
 export function renderReceipt(
   receipt: ReceiptData,
   typeface: SkTypeface,
-  theme: "paper" | "blue" = "paper",
+  theme: ReceiptDesign = "paper",
 ) {
   const color =
     theme === "paper"

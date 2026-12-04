@@ -1,5 +1,5 @@
 // 완료 내역을 영수증으로 미리 보고 저장하거나 공유한다.
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -8,7 +8,7 @@ import {
   Text,
   View,
 } from "react-native";
-import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { Skia, loadData, type SkTypeface } from "@shopify/react-native-skia";
 import { receiptData, type ReceiptData } from "../src/receipt/receiptData";
 import {
@@ -18,10 +18,10 @@ import {
 } from "../src/receipt/renderReceipt";
 import {
   exportReceipt,
-  hasUsedFreeReceiptExport,
   ReceiptPermissionError,
   type ReceiptAction,
 } from "../src/receipt/exportReceipt";
+import { canExportDesign, type ReceiptDesign } from "../src/receipt/designs";
 import { useDayLog } from "../src/store/useDayLog";
 import { usePro } from "../src/store/usePro";
 import { Button, Page } from "../src/ui/Controls";
@@ -58,30 +58,17 @@ export default function Receipt() {
 }
 
 function ReceiptPreview({ data, demo }: { data: ReceiptData; demo: boolean }) {
-  const [theme, setTheme] = useState<"paper" | "blue">("paper");
+  const [theme, setTheme] = useState<ReceiptDesign>("paper");
   const [fontError, setFontError] = useState(false);
   const [font, setFont] = useState<SkTypeface>();
   const [busy, setBusy] = useState(false);
-  const { pro, receipt } = usePro();
-  const paid = pro || receipt;
-  const [freeUsed, setFreeUsed] = useState<boolean>();
-  const refreshQuota = useCallback(async () => {
-    try {
-      setFreeUsed(await hasUsedFreeReceiptExport());
-    } catch {
-      setFreeUsed(undefined);
-    }
-  }, []);
-  useFocusEffect(
-    useCallback(() => {
-      void refreshQuota();
-    }, [refreshQuota]),
-  );
+  const access = usePro();
+  const unlocked = canExportDesign(theme, access);
   const inFlight = useRef(false);
   const [attempt, retry] = useState(0);
   const [preview, setPreview] = useState<{
     data: ReceiptData;
-    theme: "paper" | "blue";
+    theme: ReceiptDesign;
     png: string | null;
   }>();
   useEffect(() => {
@@ -118,7 +105,9 @@ function ReceiptPreview({ data, demo }: { data: ReceiptData; demo: boolean }) {
     inFlight.current = true;
     setBusy(true);
     try {
-      const outcome = await exportReceipt(data.date, png, action);
+      const outcome = await exportReceipt(data.date, png, action, theme);
+      if (outcome === "locked")
+        Alert.alert("강불 디자인을 사용하려면 영수증 팩이 필요해요.");
       if (outcome === "exported" && action === "save")
         Alert.alert("영수증을 사진에 저장했어요.");
     } catch (error) {
@@ -136,7 +125,6 @@ function ReceiptPreview({ data, demo }: { data: ReceiptData; demo: boolean }) {
         );
       }
     } finally {
-      await refreshQuota();
       inFlight.current = false;
       setBusy(false);
     }
@@ -153,7 +141,11 @@ function ReceiptPreview({ data, demo }: { data: ReceiptData; demo: boolean }) {
         />
         <Button
           wide
-          label="강불 영수증"
+          label={
+            canExportDesign("blue", access)
+              ? "강불 영수증"
+              : "강불 · 팩 미리보기"
+          }
           primary={theme === "blue"}
           onPress={() => setTheme("blue")}
         />
@@ -193,22 +185,25 @@ function ReceiptPreview({ data, demo }: { data: ReceiptData; demo: boolean }) {
               color={color.accent}
               accessibilityLabel="영수증 내보내는 중"
             />
-          ) : !paid && freeUsed ? (
+          ) : !unlocked ? (
             <>
               <Text style={s.muted}>
-                무료 내보내기를 사용했어요. 영수증 팩이나 Pro로 계속 저장하고 공유할 수 있어요.
+                강불 디자인은 영수증 팩에 들어 있어요. 종이 디자인은 언제든
+                무료로 저장하고 공유할 수 있어요.
               </Text>
               <Button
                 primary
-                label="영수증 팩과 Pro 보기"
-                onPress={() => router.push("/paywall")}
+                label="영수증 디자인 팩 보기"
+                onPress={() =>
+                  router.push({
+                    pathname: "/paywall",
+                    params: { product: "receipt" },
+                  })
+                }
               />
             </>
           ) : (
             <>
-              {!paid && freeUsed === false && (
-                <Text style={s.muted}>첫 영수증 내보내기는 무료예요.</Text>
-              )}
               <Button
                 primary
                 label="사진에 저장"

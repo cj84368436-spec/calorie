@@ -1,4 +1,6 @@
 // 부록 B 음식과 오프라인 일러스트를 연결한다.
+import type { Book } from "./rollover";
+
 export const foods = [
   {
     id: "chicken_fried",
@@ -403,4 +405,20 @@ export function foodById(id: string): DisplayFood {
 
 export function foodCalorieLabel(food: DisplayFood) {
   return food.kcal === null ? "칼로리 확인 필요" : food.kcal + " kcal";
+}
+
+// 이월된 잔량 대신 실제로 마지막에 담았던 분량을 찾는다.
+export function lastServing(days: Book["days"]) {
+  for (const date of Object.keys(days).sort().reverse()) {
+    const items = days[date].items;
+    for (let i = items.length - 1; i >= 0; i--) {
+      const item = items[i];
+      if (
+        item.days === 0 &&
+        !item.discarded &&
+        foodById(item.foodId).kcal !== null
+      )
+        return item;
+    }
+  }
 }

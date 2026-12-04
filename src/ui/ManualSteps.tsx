@@ -1,11 +1,19 @@
-// 건강 기록을 사용할 수 없을 때 오늘의 누적 걸음을 입력받는다.
+// 온보딩·홈·설정에서 오늘의 누적 걸음을 입력하고 검증한다.
 import { useState } from "react";
 import { Keyboard, Text, TextInput, View } from "react-native";
 import { setManualSteps } from "../store/useDayLog";
 import { Button } from "./Controls";
 import { styles as s } from "./theme";
 
-export function ManualSteps({ saved }: { saved?: number }) {
+export function ManualSteps({
+  saved,
+  onSubmit = setManualSteps,
+  submitLabel = "걸음 수 저장",
+}: {
+  saved?: number;
+  onSubmit?: (steps: number) => void;
+  submitLabel?: string;
+}) {
   const [draft, setDraft] = useState(saved === undefined ? "" : String(saved));
   const [error, setError] = useState(false);
 
@@ -15,10 +23,11 @@ export function ManualSteps({ saved }: { saved?: number }) {
       setError(true);
       return;
     }
-    setManualSteps(value);
+
     setDraft(String(value));
     setError(false);
     Keyboard.dismiss();
+    onSubmit(value);
   }
 
   return (
@@ -26,7 +35,8 @@ export function ManualSteps({ saved }: { saved?: number }) {
       <Text style={s.head}>걸음 수 직접 입력</Text>
       <Text style={s.muted}>
         오늘 걸은 전체 걸음 수를 입력해 주세요.
-        {saved !== undefined && ` 현재 ${saved.toLocaleString("ko-KR")}보를 저장했어요.`}
+        {saved !== undefined &&
+          ` 현재 ${saved.toLocaleString("ko-KR")}보를 저장했어요.`}
       </Text>
       <TextInput
         accessibilityLabel="오늘 걸음 수"
@@ -44,7 +54,7 @@ export function ManualSteps({ saved }: { saved?: number }) {
           0 이상인 정수를 입력해 주세요.
         </Text>
       )}
-      <Button label="걸음 수 저장" onPress={apply} />
+      <Button primary label={submitLabel} onPress={apply} />
     </View>
   );
 }

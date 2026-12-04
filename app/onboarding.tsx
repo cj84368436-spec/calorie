@@ -1,3 +1,4 @@
+// 간식을 접시에 올려 미리 본 뒤 사용자가 고른 활동 기록으로 첫 접시를 시작한다.
 import { useRef, useState } from "react";
 import { ScrollView, Text, View, useWindowDimensions } from "react-native";
 import { router } from "expo-router";
@@ -18,39 +19,47 @@ import { space, styles as s } from "../src/ui/theme";
 
 export default function Onboarding() {
   const [food, setFood] = useState<Food>();
+  const [phase, setPhase] = useState<"example" | "requesting" | "activity">(
+    "example",
+  );
   const [status, setStatus] = useState<HealthStatus>();
-  const [requestError, setRequestError] = useState(false);
   const requesting = useRef(false);
   const book = useDayLog();
   const day = book.days[book.date];
   const { width, height } = useWindowDimensions();
   const { visible, quiet } = useStageVisible();
-  const steps = Math.max(day.steps, day.manualSteps ?? 0);
-  const burned = food
-    ? Math.min(food.kcal, activityKcal(day, book.settings.weight))
-    : 0;
-  const progress = food && food.kcal > 0 ? burned / food.kcal : 0;
-  const connection = healthConnection(!!book.settings.healthEnabled, status, day);
   const reduced = quiet || book.settings.reduceMotion;
-  const pending = !!food && !status && !requestError;
-  const canEnterSteps =
-    requestError || !connection.connected || (status === "unknown" && !day.steps);
+  const steps = Math.max(day.steps, day.manualSteps ?? 0);
+  const example = phase !== "activity";
+  const progress = example
+    ? 0.4
+    : food
+      ? Math.min(1, activityKcal(day, book.settings.weight) / food.kcal)
+      : 0;
+  const connection = healthConnection(
+    !!book.settings.healthEnabled,
+    status,
+    day,
+  );
 
-  async function pick(choice: Food) {
-    setFood(choice);
-    if (requesting.current || status || requestError) return;
+  const offerManualSteps = !status || !connection.connected || steps === 0;
+
+  async function requestConnection() {
+    if (requesting.current) return;
     requesting.current = true;
+    setPhase("requesting");
     try {
       setStatus(await connectHealth());
     } catch {
-      setRequestError(true);
+      setStatus("unavailable");
     } finally {
       requesting.current = false;
+      setPhase("activity");
     }
   }
 
-  function finish() {
-    if (food) addFood(food, 1, true);
+  function finish(manualSteps?: number) {
+    if (food) addFood(food, 1, { manualSteps });
     else setSettings({ onboarded: true });
     router.replace("/");
   }
@@ -59,25 +68,33 @@ export default function Onboarding() {
     <Page>
       <View style={s.bar}>
         <Text style={s.head}>칼로리</Text>
-        {food ? (
-          <Button label="음식 다시 고르기" onPress={() => setFood(undefined)} />
+        {!food ? (
+          <Button label="나중에 하기" onPress={() => finish()} />
         ) : (
-          <Button label="나중에 하기" onPress={finish} />
+          phase !== "requesting" && (
+            <Button
+              label="음식 다시 고르기"
+              onPress={() => {
+                setFood(undefined);
+                setPhase("example");
+                setStatus(undefined);
+              }}
+            />
+          )
         )}
       </View>
       {!food ? (
         <>
           <View style={[s.body, s.row, { paddingVertical: space.lg }]}>
             <View style={{ flex: 1, gap: space.tiny }}>
-              <Text style={s.title}>오늘 뭐 먹었어요?</Text>
+              <Text style={s.title}>첫 접시에 뭘 담을까요?</Text>
               <Text style={s.muted}>
-                오늘 먹은 음식 하나를 골라 주세요. 오늘 활동을 가져오기 위해 건강
-                기록 권한을 요청해요.
+                첫 도장에 도전해 볼까요? 간식을 골라 접시에 올려 봐요.
               </Text>
             </View>
             <Mascot name="burger" size={84} />
           </View>
-          <FoodGrid data={starterFoods} pick={(choice) => void pick(choice)} />
+          <FoodGrid data={starterFoods} pick={setFood} />
           <View style={[s.body, { paddingBottom: space.lg }]}>
             <Text style={s.small}>{safetyNotice}</Text>
           </View>
@@ -89,48 +106,80 @@ export default function Onboarding() {
           contentContainerStyle={[s.body, { paddingVertical: space.lg }]}
         >
           <Text style={s.title}>
-            {pending ? "건강 기록 연결" : "오늘의 첫 태우기"}
+            {example ? "첫 접시 미리보기" : "오늘의 첫 접시"}
           </Text>
-          {pending ? (
-            <Text accessibilityLiveRegion="polite" style={s.muted}>
-              건강 기록을 확인하고 있어요.
-            </Text>
+          {visible && (
+            <BurnStage
+              key={example ? "example" : "today"}
+              food={food}
+              progress={progress}
+              initialProgress={0}
+              entry={example ? "drop" : undefined}
+              finale={false}
+              state={progress >= 1 ? "done" : progress > 0 ? "slow" : "idle"}
+              reduced={reduced}
+              width={width - 2 * space.md}
+              height={Math.min(height * 0.34, 260)}
+              label={food.name + (example ? " 예시 접시" : " 오늘의 접시")}
+            />
+          )}
+          <Gauge
+            key={example ? "example-gauge" : "today-gauge"}
+            percent={progress * 100}
+            duration={visible && !reduced ? 300 : 0}
+          />
+          {example ? (
+            <>
+              <Text style={s.tag}>{food.name} · 예시 진행률 40%</Text>
+              <Text style={s.muted}>
+                활동량에 따라 접시가 이렇게 변해요. 이 예시는 기록에 저장되지
+                않아요.
+              </Text>
+              {phase === "requesting" ? (
+                <Text accessibilityLiveRegion="polite" style={s.text}>
+                  건강 기록을 확인하고 있어요.
+                </Text>
+              ) : (
+                <>
+                  <Button
+                    primary
+                    label="건강 앱 연결"
+                    onPress={() => void requestConnection()}
+                  />
+                  <Button
+                    label="걸음 직접 입력"
+                    onPress={() => setPhase("activity")}
+                  />
+                </>
+              )}
+            </>
           ) : (
             <>
-              <Text style={s.muted}>
-                {requestError
-                  ? "건강 기록에 연결하지 못했어요."
-                  : connection.message}
+              <Text style={s.tag}>
+                {food.name} · 활동량 기준 추정 {Math.floor(progress * 100)}%
               </Text>
-              {visible && (
-                <BurnStage
-                  food={food}
-                  progress={progress}
-                  initialProgress={0}
-                  state={progress === 1 ? "done" : progress > 0 ? "slow" : "idle"}
-                  reduced={reduced}
-                  width={width - 2 * space.md}
-                  height={Math.min(height * 0.34, 260)}
-                  label={`${food.name} 태우기 진행률`}
+              {status && <Text style={s.muted}>{connection.message}</Text>}
+              {offerManualSteps && (
+                <ManualSteps
+                  key={day.date}
+                  saved={day.manualSteps}
+                  onSubmit={finish}
+                  submitLabel="입력한 걸음으로 첫 접시 시작하기"
                 />
               )}
-              <Gauge
-                percent={progress * 100}
-                duration={visible && !reduced ? 300 : 0}
+              <Button
+                primary={!offerManualSteps}
+                label={`현재 ${steps.toLocaleString("ko-KR")}보로 첫 접시 시작하기`}
+                onPress={() => finish()}
               />
-              <Text style={s.tag}>
-                {food.name} · {Math.floor(progress * 100)}% 태웠어요
-              </Text>
-              <Text accessibilityLiveRegion="polite" style={s.text}>
-                오늘 {steps.toLocaleString("ko-KR")}보 · {Math.round(burned).toLocaleString("ko-KR")} kcal
-              </Text>
-              {canEnterSteps && (
-                <ManualSteps key={day.date} saved={day.manualSteps} />
+              {steps === 0 && (
+                <Text style={s.small}>
+                  걸음은 나중에 홈에서도 입력할 수 있어요.
+                </Text>
               )}
-              <Button primary label="오늘의 접시 시작하기" onPress={finish} />
-              <Text style={s.small}>{safetyNotice}</Text>
             </>
           )}
+          <Text style={s.small}>{safetyNotice}</Text>
         </ScrollView>
       )}
     </Page>

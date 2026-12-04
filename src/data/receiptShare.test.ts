@@ -1,4 +1,4 @@
-// 스토리 앱을 열지 못했을 때 취소된 시스템 공유가 무료 횟수를 소모하지 않도록 검증한다.
+// 스토리 앱을 열지 못했을 때 시스템 공유로 전환하고 취소 결과를 구분하는지 검증한다.
 import assert from "node:assert/strict";
 import test from "node:test";
 import { shareReceipt } from "../receipt/shareResult";

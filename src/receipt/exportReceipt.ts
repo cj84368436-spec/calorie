@@ -1,25 +1,16 @@
 // 영수증 PNG를 임시 저장하고 사진첩 또는 공유 대상으로 전달한다.
-import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Directory, File, Paths } from "expo-file-system";
 import { Asset, requestPermissionsAsync } from "expo-media-library";
 import { Platform } from "react-native";
 import { requireOptionalNativeModule } from "expo";
 import Share, { Social } from "react-native-share";
 import { getAccess, initBilling } from "../billing";
-import { createReceiptQuota } from "../data/quota";
+import { canExportDesign, type ReceiptDesign } from "./designs";
 import { shareReceipt } from "./shareResult";
 
 export type ReceiptAction = "save" | "stories" | "share";
 
 export class ReceiptPermissionError extends Error {}
-
-const receiptQuotaKey = "calorie.receipt.free-export-used";
-const quota = createReceiptQuota({
-  readUsed: async () => (await AsyncStorage.getItem(receiptQuotaKey)) === "1",
-  markUsed: () => AsyncStorage.setItem(receiptQuotaKey, "1"),
-});
-
-export const hasUsedFreeReceiptExport = quota.hasUsedFreeExport;
 
 const cacheLifetime = 15 * 60 * 1000;
 
@@ -55,19 +46,15 @@ async function openInstagramStories(url: string, png: string) {
   }
 }
 
-export function exportReceipt(
+export async function exportReceipt(
   date: string,
   png: string,
   action: ReceiptAction,
+  design: ReceiptDesign,
 ) {
-  return quota.runExport(
-    async () => {
-      if (getAccess().status === "loading") await initBilling();
-      const { pro, receipt } = getAccess();
-      return pro || receipt;
-    },
-    () => deliverReceipt(date, png, action),
-  );
+  if (design !== "paper" && getAccess().status === "loading") await initBilling();
+  if (!canExportDesign(design, getAccess())) return "locked";
+  return (await deliverReceipt(date, png, action)) ? "exported" : "cancelled";
 }
 
 async function deliverReceipt(

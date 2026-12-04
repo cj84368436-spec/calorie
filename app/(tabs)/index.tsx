@@ -8,20 +8,12 @@ import {
   useWindowDimensions,
 } from "react-native";
 import { Redirect, router } from "expo-router";
-import {
-  Flame as FlameIcon,
-  Footprints,
-  Layers,
-  Settings2,
-  Activity,
-  ChartNoAxesColumnIncreasing,
-  Dumbbell,
-} from "lucide-react-native";
+import { Flame as FlameIcon, Layers, Settings2 } from "lucide-react-native";
 import * as Haptics from "expo-haptics";
 import { useAudioPlayer } from "expo-audio";
 import { BurnStage } from "../../src/burn/BurnStage";
 import { remainingMinutes, remainingSteps } from "../../src/data/calc";
-import { foodById } from "../../src/data/foods";
+import { foodById, lastServing } from "../../src/data/foods";
 import { durations, labels, type Workout } from "../../src/data/met";
 import { totalKcal, type DayLog } from "../../src/data/rollover";
 import { completionStreak } from "../../src/data/completionStreak";
@@ -31,25 +23,22 @@ import { flameState } from "../../src/health/cadence";
 import {
   inject,
   setSettings,
-  undoWorkout,
+  repeatLastFood,
+  setManualSteps,
+  undoEntry,
   workout,
 } from "../../src/store/useDayLog";
 import { usePlate, progress } from "../../src/store/usePlate";
 import { Button, Page, Sheet } from "../../src/ui/Controls";
 import { TodayPlateSheet } from "../../src/ui/TodayPlateSheet";
 import { widgetHelp, WidgetGuide } from "../../src/ui/WidgetGuide";
+import { ManualSteps } from "../../src/ui/ManualSteps";
 import { Gauge } from "../../src/ui/Gauge";
 import { Tag } from "../../src/ui/Tag";
 import { useStageVisible } from "../../src/ui/useStageVisible";
 import { color, size, space, styles as s } from "../../src/ui/theme";
 import { demoBadge } from "../../src/legal/notices";
 
-const icons = {
-  walk: Footprints,
-  run: Activity,
-  stairs: ChartNoAxesColumnIncreasing,
-  strength: Dumbbell,
-};
 type UndoEntry = { id: string; label: string; expiresAt: number };
 
 export default function Main() {
@@ -73,6 +62,11 @@ export default function Main() {
   );
   const [viewportHeight, setViewportHeight] = useState(0);
   const [summaryHeight, setSummaryHeight] = useState(0);
+  const recent = useMemo(() => lastServing(book.days), [book.days]);
+  const [repeatUid, setRepeatUid] = useState<string>();
+  const repeatOpen = !!recent && recent.uid === repeatUid;
+  const [stepsOpen, setStepsOpen] = useState(false);
+  const [activityOpen, setActivityOpen] = useState(false);
   const [demoOpen, setDemoOpen] = useState(false);
   const [widgetOpen, setWidgetOpen] = useState(false);
   const [undo, setUndo] = useState<UndoEntry>();
@@ -157,7 +151,9 @@ export default function Main() {
     !book.settings.demo &&
     !book.settings.widgetPromptSeen &&
     !undo &&
-    !type &&
+    !activityOpen &&
+    !stepsOpen &&
+    !repeatOpen &&
     !list &&
     !demoOpen;
   useEffect(() => {
@@ -244,7 +240,7 @@ export default function Main() {
     !healthConnection(!!book.settings.healthEnabled, healthStatus, day)
       .connected;
   const hint = needsHealth
-    ? "건강 앱을 연결하거나 걸음을 입력해 봐요"
+    ? "오늘 걸음을 직접 입력하거나 설정에서 건강 앱을 연결해요"
     : dateNotice
       ? "새로운 날이 시작됐어요"
       : current?.days && pending.length
@@ -380,25 +376,12 @@ export default function Main() {
             <Gauge percent={pct} duration={reduced || !visible ? 0 : 300} />
             <View style={[s.spread, { gap: space.xs, flexWrap: "wrap" }]}>
               <Text style={s.small}>
+                활동량 기준 추정 ·{" "}
                 {Math.round(Math.min(total, day.burnKcal)).toLocaleString()} /{" "}
                 {Math.round(total).toLocaleString()} kcal 태웠어요
               </Text>
             </View>
-            {hint &&
-              (needsHealth ? (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityHint="설정 열기"
-                  onPress={() => router.push("/settings")}
-                  style={{ minHeight: size.tap, justifyContent: "center" }}
-                >
-                  <Text style={[s.muted, { textDecorationLine: "underline" }]}>
-                    {hint}
-                  </Text>
-                </Pressable>
-              ) : (
-                <Text style={s.muted}>{hint}</Text>
-              ))}
+            {hint && <Text style={s.muted}>{hint}</Text>}
           </View>
           {showResult && (
             <>
@@ -433,13 +416,17 @@ export default function Main() {
               },
             ]}
           >
-            <Text accessibilityLiveRegion="polite" style={[s.text, s.white]}>
-              {undo.label} 기록했어요
+            <Text
+              numberOfLines={2}
+              accessibilityLiveRegion="polite"
+              style={[s.text, s.white, { flex: 1 }]}
+            >
+              {undo.label}
             </Text>
             <Pressable
               accessibilityRole="button"
               onPress={() => {
-                if (Date.now() < undo.expiresAt) undoWorkout(undo.id);
+                if (Date.now() < undo.expiresAt) undoEntry(undo.id);
                 setUndo(undefined);
               }}
               style={{
@@ -455,50 +442,84 @@ export default function Main() {
       </View>
       <View style={[s.body, { paddingVertical: space.xs }]}>
         <View style={s.row}>
-          {(["walk", "run", "stairs", "strength"] as const).map((t) => {
-            const Icon = icons[t];
-            const minutes = book.lastMinutes[t];
-            return (
-              <Pressable
-                key={t}
-                accessibilityRole="button"
-                accessibilityLabel={`${labels[t]} · ${minutes}분`}
-                onPress={() => select(t)}
-                style={({ pressed }) => [
-                  s.button,
-                  {
-                    flex: 1,
-                    paddingHorizontal: space.tiny,
-                    paddingVertical: space.tiny,
-                  },
-                  pressed && { opacity: 0.75 },
-                ]}
-              >
-                <Icon size={18} color={color.accent} />
-                <Text
-                  style={[s.buttonText, { fontSize: 13, textAlign: "center" }]}
-                >
-                  {labels[t]} · {minutes}분
-                </Text>
-              </Pressable>
-            );
-          })}
+          <Button
+            wide
+            primary
+            label="＋ 음식 담기"
+            onPress={() => router.push("/add")}
+          />
+          {recent && (
+            <Button
+              wide
+              label="지난번과 같게 담기"
+              onPress={() => setRepeatUid(recent.uid)}
+            />
+          )}
         </View>
         <View style={s.row}>
           <Button
             wide
-            primary={showResult}
-            label="진열장 보기"
-            onPress={() => router.push("/showcase")}
+            label="걸음 직접 입력"
+            onPress={() => setStepsOpen(true)}
           />
           <Button
             wide
-            primary={!showResult}
-            label={showResult ? "하나 더" : "＋ 음식 담기"}
-            onPress={() => router.push("/add")}
+            label="활동 추가"
+            onPress={() => setActivityOpen(true)}
+          />
+          <Button
+            wide
+            label="진열장"
+            onPress={() => router.push("/showcase")}
           />
         </View>
       </View>
+      {repeatOpen && (
+        <Sheet
+          open
+          title="지난번과 같게 담기"
+          reducedMotion={reduced}
+          close={() => setRepeatUid(undefined)}
+        >
+          <Text style={s.head}>{foodById(recent.foodId).name}</Text>
+          <Text style={s.muted}>
+            {foodById(recent.foodId).unit} × {recent.qty} · {recent.original}{" "}
+            kcal
+          </Text>
+          <Button
+            primary
+            label="이 분량으로 담기"
+            onPress={() => {
+              setRepeatUid(undefined);
+              const id = repeatLastFood(recent.uid);
+              if (id)
+                setUndo({
+                  id,
+                  label: `${foodById(recent.foodId).name} × ${recent.qty} 담았어요`,
+                  expiresAt: Date.now() + 3000,
+                });
+            }}
+          />
+        </Sheet>
+      )}
+      <Sheet
+        reducedMotion={reduced}
+        avoidKeyboard
+        open={stepsOpen}
+        title="오늘의 걸음"
+        close={() => setStepsOpen(false)}
+      >
+        {stepsOpen && (
+          <ManualSteps
+            key={day.date}
+            saved={day.manualSteps}
+            onSubmit={(steps) => {
+              setManualSteps(steps);
+              setStepsOpen(false);
+            }}
+          />
+        )}
+      </Sheet>
       <Sheet
         reducedMotion={reduced}
         open={demoOpen}
@@ -531,14 +552,27 @@ export default function Main() {
           }}
         />
       </Sheet>
-      {list && <TodayPlateSheet reducedMotion={reduced} close={() => open(false)} />}
+      {list && (
+        <TodayPlateSheet reducedMotion={reduced} close={() => open(false)} />
+      )}
       <Sheet
         reducedMotion={reduced}
-        title={type ? labels[type] + " 시간" : ""}
-        open={!!type}
-        close={() => select(undefined)}
+        title={type ? labels[type] + " 시간" : "활동 추가"}
+        open={activityOpen}
+        close={() => {
+          setActivityOpen(false);
+          select(undefined);
+        }}
       >
-        {type && (
+        {!type ? (
+          (["walk", "run", "stairs", "strength"] as const).map((activity) => (
+            <Button
+              key={activity}
+              label={`${labels[activity]} · ${book.lastMinutes[activity]}분`}
+              onPress={() => select(activity)}
+            />
+          ))
+        ) : (
           <>
             <Text style={s.muted}>운동한 시간을 골라요</Text>
             {durations[type].map((min) => (
@@ -548,11 +582,12 @@ export default function Main() {
                 primary={book.lastMinutes[type] === min}
                 onPress={() => {
                   const id = workout(type, min);
+                  setActivityOpen(false);
                   select(undefined);
                   if (id) {
                     setUndo({
                       id,
-                      label: `${labels[type]} ${min}분`,
+                      label: `${labels[type]} ${min}분 기록했어요`,
                       expiresAt: Date.now() + 3000,
                     });
                   }
@@ -562,7 +597,11 @@ export default function Main() {
           </>
         )}
       </Sheet>
-      <WidgetGuide reducedMotion={reduced} open={widgetOpen && visible} close={() => setWidgetOpen(false)} />
+      <WidgetGuide
+        reducedMotion={reduced}
+        open={widgetOpen && visible}
+        close={() => setWidgetOpen(false)}
+      />
     </Page>
   );
 }

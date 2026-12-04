@@ -8,7 +8,7 @@ import {
   Text,
   View,
 } from "react-native";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import {
   initBilling,
   openBillingLegalLink,
@@ -44,6 +44,8 @@ const outcomes: Record<PurchaseOutcome, string> = {
 
 export default function Paywall() {
   const billing = usePro();
+  const { product: focus } = useLocalSearchParams<{ product?: string }>();
+  const receiptOnly = focus === "receipt";
   const [notice, setNotice] = useState("");
   const working = billing.busy || billing.status === "loading";
 
@@ -113,7 +115,7 @@ export default function Paywall() {
     <Page>
       <View style={s.bar}>
         <Text accessibilityRole="header" style={s.title}>
-          칼로리 Pro
+          {receiptOnly ? "영수증 디자인 팩" : "칼로리 Pro"}
         </Text>
         <Button label="닫기" onPress={() => router.back()} />
       </View>
@@ -121,34 +123,35 @@ export default function Paywall() {
         {billing.mode === "mock" && (
           <Text style={s.muted}>개발용 모의 결제</Text>
         )}
-        <View style={s.block}>
-          <View style={[s.row, { gap: space.sm }]}>
-            <Mascot name="burger" size={60} />
-            <View style={{ flex: 1, gap: space.tiny }}>
-              <Text accessibilityRole="header" style={s.head}>
-                Pro 구독
-              </Text>
-              <Text style={s.text}>
-                40종 음식 태우기와 기록은 횟수 제한 없이 무료예요. Pro로
-                중형·대형 위젯과 진열장 전체 기록을 열고, 영수증도 무제한으로
-                공유할 수 있어요.
-              </Text>
+        {!receiptOnly && (
+          <View style={s.block}>
+            <View style={[s.row, { gap: space.sm }]}>
+              <Mascot name="burger" size={60} />
+              <View style={{ flex: 1, gap: space.tiny }}>
+                <Text accessibilityRole="header" style={s.head}>
+                  Pro 구독
+                </Text>
+                <Text style={s.text}>
+                  40종 음식 태우기와 기록은 횟수 제한 없이 무료예요. Pro로
+                  중형·대형 위젯과 진열장 전체 기록을 이용할 수 있어요.
+                </Text>
+              </View>
             </View>
+            {purchaseCard("monthly")}
+            {purchaseCard("yearly")}
+            <Text style={s.muted}>
+              구독은 취소하기 전까지 자동으로 갱신돼요. 스토어 계정에서 언제든
+              관리할 수 있어요.
+            </Text>
           </View>
-          {purchaseCard("monthly")}
-          {purchaseCard("yearly")}
-          <Text style={s.muted}>
-            구독은 취소하기 전까지 자동으로 갱신돼요. 스토어 계정에서 언제든
-            관리할 수 있어요.
-          </Text>
-        </View>
+        )}
         <View style={s.block}>
           <Text accessibilityRole="header" style={s.head}>
             영수증 팩
           </Text>
           <Text style={s.text}>
-            첫 영수증 내보내기는 무료예요. 영수증 팩을 한 번 구매하면 계속
-            저장하고 공유할 수 있어요.
+            기본 종이 디자인은 횟수 제한 없이 무료로 저장하고 공유할 수 있어요.
+            영수증 팩을 한 번 구매하면 강불 디자인도 사용할 수 있어요.
           </Text>
           {purchaseCard("receipt")}
         </View>
@@ -202,7 +205,8 @@ export default function Paywall() {
         >
           <Text style={s.buttonText}>구매 내역 복원</Text>
         </Pressable>
-        {billing.mode === "store" &&
+        {!receiptOnly &&
+          billing.mode === "store" &&
           !working &&
           billing.status !== "unavailable" && (
             <Button

@@ -17,7 +17,8 @@ import {
 } from "../data/rollover";
 import { kcalPerMinute } from "../data/calc";
 import type { Workout } from "../data/met";
-import type { Food } from "../data/foods";
+import { lastServing, type Food } from "../data/foods";
+import { addServing } from "../data/servings";
 import { correctRecentCadence, reconcileYesterday } from "../health/history";
 import type { StepSnapshot } from "../health/types";
 import { readHealth } from "../health";
@@ -30,8 +31,10 @@ import { load, save } from "./storage";
 let book = emptyBook();
 let ready = false;
 let realBeforeDemo: Book | undefined;
-// 운동을 취소할 수 있는 동안에는 해당 완료에 대한 시스템 알림도 보류한다.
-let lastWorkout: { id: string; before: DayLog } | undefined;
+// 실수로 담거나 기록한 항목이 알림으로 전달되기 전에 취소할 시간을 둔다.
+let undoable:
+  | { kind: "food" | "workout"; id: string; before: DayLog }
+  | undefined;
 let undoTimer: ReturnType<typeof setTimeout> | undefined;
 
 export function refreshSurfaces() {
@@ -44,7 +47,7 @@ export function refreshSurfaces() {
       getAccess().proExpiresAt,
     ),
   ];
-  if (!lastWorkout) tasks.push(syncNotifications(book));
+  if (!undoable) tasks.push(syncNotifications(book));
   void Promise.allSettled(tasks).then((results) => {
     if (__DEV__ && results.some((r) => r.status === "rejected"))
       console.warn("위젯 또는 알림 갱신 실패");
@@ -53,6 +56,10 @@ export function refreshSurfaces() {
 const listeners = new Set<() => void>();
 function commit(next: Book, feedback = true) {
   if (next === book) return;
+  if (next.date !== book.date || next.settings.demo !== book.settings.demo) {
+    undoable = undefined;
+    clearTimeout(undoTimer);
+  }
   const completed = next.days[next.date].completionUid;
   const shouldVibrate =
     feedback && completed && completed !== book.days[next.date]?.completionUid;
@@ -203,28 +210,45 @@ export function setSettings(patch: Partial<Settings>) {
       : next,
   );
 }
-export function addFood(food: Food, qty: number, onboarding = false) {
-  if (onboarding && book.settings.onboarded) return;
+function newId(at: number) {
+  return at + "-" + Math.random().toString(36).slice(2);
+}
+export function addFood(
+  food: Food,
+  qty: number,
+  firstPlate?: { manualSteps?: number },
+) {
+  tick();
   const at = Date.now();
-  editDay(
-    (d) => ({
-      ...d,
-      items: [
-        ...d.items,
-        {
-          uid: at + "-" + Math.random().toString(36).slice(2),
-          foodId: food.id,
-          qty,
-          original: food.kcal * qty,
-          kcal: food.kcal * qty,
-          burned: 0,
-          addedAt: at,
-          days: 0,
-        },
-      ],
-    }),
-    onboarding ? { settings: { ...book.settings, onboarded: true } } : {},
+  commit(
+    addServing(
+      book,
+      { foodId: food.id, qty, original: food.kcal * qty },
+      newId(at),
+      at,
+      firstPlate,
+    ),
   );
+}
+
+function allowUndo(kind: "food" | "workout", id: string) {
+  undoable = { kind, id, before: book.days[book.date] };
+  clearTimeout(undoTimer);
+  undoTimer = setTimeout(() => {
+    undoable = undefined;
+    refreshSurfaces();
+  }, 3000);
+}
+
+export function repeatLastFood(expectedUid: string) {
+  tick();
+  const serving = lastServing(book.days);
+  if (serving?.uid !== expectedUid) return;
+  const at = Date.now();
+  const id = newId(at);
+  allowUndo("food", id);
+  commit(addServing(book, serving, id, at));
+  return id;
 }
 export function setManualSteps(steps: number) {
   if (!Number.isSafeInteger(steps) || steps < 0) return;
@@ -263,7 +287,7 @@ export function workout(type: Workout, min: number) {
     return;
   }
   const at = Date.now();
-  const id = at + "-" + Math.random().toString(36).slice(2);
+  const id = newId(at);
   const session = {
     id,
     type,
@@ -271,24 +295,34 @@ export function workout(type: Workout, min: number) {
     kcal: kcalPerMinute(type, book.settings.weight) * min,
     at,
   };
-  lastWorkout = { id, before: day };
-  clearTimeout(undoTimer);
-  undoTimer = setTimeout(() => {
-    lastWorkout = undefined;
-    refreshSurfaces();
-  }, 3000);
+  allowUndo("workout", id);
   editDay((d) => ({ ...d, workouts: [...d.workouts, session] }), {
     lastMinutes: { ...book.lastMinutes, [type]: min },
   });
   return id;
 }
 
-export function undoWorkout(id: string) {
-  if (lastWorkout?.id !== id) return;
+export function undoEntry(id: string) {
+  if (undoable?.id !== id) return;
+  const { before, kind } = undoable;
+  undoable = undefined;
   clearTimeout(undoTimer);
-  const { before } = lastWorkout;
-  lastWorkout = undefined;
-  commit(removeWorkout(book, before, id, Date.now()), false);
+  const at = Date.now();
+  if (kind === "workout") {
+    commit(removeWorkout(book, before, id, at), false);
+    return;
+  }
+  const day = book.days[book.date];
+  // 재담기로 가려진 기존 도장은 복구하고 그 사이 새로 생긴 도장은 유지한다.
+  const completionUid =
+    day.completionUid && day.completionUid !== id
+      ? day.completionUid
+      : before.completionUid;
+  const base = {
+    ...book,
+    days: { ...book.days, [day.date]: { ...day, completionUid } },
+  };
+  commit(correctPlateEntry(base, id, null, at), false);
 }
 export function choose(uid: string) {
   editDay((d) => ({ ...d, selected: uid }));

@@ -1,4 +1,4 @@
-// 권한 요청은 설정 동작에서만 수행하며, 사용할 수 없는 기기에서는 저장된 측정값을 유지한다.
+// 권한 요청은 사용자가 건강 앱 연결을 선택할 때만 수행하며, 사용할 수 없는 기기에서는 저장된 측정값을 유지한다.
 import { Platform } from "react-native";
 import { isDevice } from "expo-device";
 import type { DayLog } from "../data/rollover";

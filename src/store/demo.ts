@@ -38,7 +38,7 @@ function sampleItems(at: number): Item[] {
   }));
 }
 
-// 실제 접시·완료 기록·무료 횟수를 읽지도 쓰지도 않고 샘플 하루를 만든다.
+// 실제 접시·완료 기록를 읽지도 쓰지도 않고 샘플 하루를 만든다.
 export function demoBook(now = new Date()): Book {
   const date = dateKey(now);
   const at = now.getTime();
