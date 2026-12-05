@@ -135,23 +135,6 @@ export default function Onboarding() {
                 활동량에 따라 접시가 이렇게 변해요. 이 예시는 기록에 저장되지
                 않아요.
               </Text>
-              {phase === "requesting" ? (
-                <Text accessibilityLiveRegion="polite" style={s.text}>
-                  건강 기록을 확인하고 있어요.
-                </Text>
-              ) : (
-                <>
-                  <Button
-                    primary
-                    label="건강 앱 연결"
-                    onPress={() => void requestConnection()}
-                  />
-                  <Button
-                    label="걸음 직접 입력"
-                    onPress={() => setPhase("activity")}
-                  />
-                </>
-              )}
             </>
           ) : (
             <>
@@ -159,25 +142,33 @@ export default function Onboarding() {
                 {food.name} · 활동량 기준 추정 {Math.floor(progress * 100)}%
               </Text>
               {status && <Text style={s.muted}>{connection.message}</Text>}
-              {offerManualSteps && (
-                <ManualSteps
-                  key={day.date}
-                  saved={day.manualSteps}
-                  onSubmit={finish}
-                  submitLabel="입력한 걸음으로 첫 접시 시작하기"
-                />
-              )}
-              <Button
-                primary={!offerManualSteps}
-                label={`현재 ${steps.toLocaleString("ko-KR")}보로 첫 접시 시작하기`}
-                onPress={() => finish()}
-              />
-              {steps === 0 && (
-                <Text style={s.small}>
-                  걸음은 나중에 홈에서도 입력할 수 있어요.
-                </Text>
-              )}
             </>
+          )}
+          {phase === "requesting" && (
+            <Text accessibilityLiveRegion="polite" style={s.text}>
+              건강 기록을 확인하고 있어요.
+            </Text>
+          )}
+          {offerManualSteps && (
+            <ManualSteps
+              key={day.date}
+              saved={day.manualSteps}
+              onConnect={phase === "example" ? requestConnection : undefined}
+              onSubmit={finish}
+              submitLabel="입력한 걸음으로 첫 접시 시작하기"
+            />
+          )}
+          {phase !== "requesting" && (
+            <Button
+              primary={!offerManualSteps}
+              label={`현재 ${steps.toLocaleString("ko-KR")}보로 첫 접시 시작하기`}
+              onPress={() => finish()}
+            />
+          )}
+          {steps === 0 && (
+            <Text style={s.small}>
+              걸음은 나중에 홈에서도 입력할 수 있어요.
+            </Text>
           )}
           <Text style={s.small}>{safetyNotice}</Text>
         </ScrollView>

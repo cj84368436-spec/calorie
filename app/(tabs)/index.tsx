@@ -63,8 +63,6 @@ export default function Main() {
   const [viewportHeight, setViewportHeight] = useState(0);
   const [summaryHeight, setSummaryHeight] = useState(0);
   const recent = useMemo(() => lastServing(book.days), [book.days]);
-  const [repeatUid, setRepeatUid] = useState<string>();
-  const repeatOpen = !!recent && recent.uid === repeatUid;
   const [stepsOpen, setStepsOpen] = useState(false);
   const [activityOpen, setActivityOpen] = useState(false);
   const [demoOpen, setDemoOpen] = useState(false);
@@ -153,7 +151,6 @@ export default function Main() {
     !undo &&
     !activityOpen &&
     !stepsOpen &&
-    !repeatOpen &&
     !list &&
     !demoOpen;
   useEffect(() => {
@@ -452,7 +449,15 @@ export default function Main() {
             <Button
               wide
               label="지난번과 같게 담기"
-              onPress={() => setRepeatUid(recent.uid)}
+              onPress={() => {
+                const id = repeatLastFood(recent.uid);
+                if (id)
+                  setUndo({
+                    id,
+                    label: `${foodById(recent.foodId).name} × ${recent.qty} 담았어요`,
+                    expiresAt: Date.now() + 3000,
+                  });
+              }}
             />
           )}
         </View>
@@ -474,34 +479,6 @@ export default function Main() {
           />
         </View>
       </View>
-      {repeatOpen && (
-        <Sheet
-          open
-          title="지난번과 같게 담기"
-          reducedMotion={reduced}
-          close={() => setRepeatUid(undefined)}
-        >
-          <Text style={s.head}>{foodById(recent.foodId).name}</Text>
-          <Text style={s.muted}>
-            {foodById(recent.foodId).unit} × {recent.qty} · {recent.original}{" "}
-            kcal
-          </Text>
-          <Button
-            primary
-            label="이 분량으로 담기"
-            onPress={() => {
-              setRepeatUid(undefined);
-              const id = repeatLastFood(recent.uid);
-              if (id)
-                setUndo({
-                  id,
-                  label: `${foodById(recent.foodId).name} × ${recent.qty} 담았어요`,
-                  expiresAt: Date.now() + 3000,
-                });
-            }}
-          />
-        </Sheet>
-      )}
       <Sheet
         reducedMotion={reduced}
         avoidKeyboard

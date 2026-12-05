@@ -90,7 +90,7 @@
 
 > 칼로리(app.calorie.plate)는 먹은 음식의 칼로리를 걸음·운동으로 태우는 과정을 보여 주는 기록 앱입니다. 회원가입과 로그인이 없고, 기록은 기기 안에만 저장합니다.
 
-1. **수동 걸음으로 테스트**: 앱을 처음 열고 가벼운 간식을 고릅니다. 예시를 확인하고 "걸음 직접 입력"을 선택하거나, "건강 앱 연결" 후 권한을 거부합니다. 오늘의 누적 걸음을 입력하고 "입력한 걸음으로 첫 접시 시작하기"를 누릅니다. 홈에서도 오늘의 전체 걸음 수를 다시 입력할 수 있습니다. 홈에서 태우기 진행률을 확인하고 완료 화면 또는 진열장에서 영수증을 엽니다.
+1. **수동 걸음으로 테스트**: 앱을 처음 열고 가벼운 간식을 고릅니다. 예시 접시에서 "건강 앱 연결" 옆의 입력란에 오늘의 누적 걸음을 입력하고 "입력한 걸음으로 첫 접시 시작하기"를 누릅니다. 홈에서도 오늘의 전체 걸음 수를 다시 입력할 수 있습니다. 홈에서 태우기 진행률을 확인하고 완료 화면 또는 진열장에서 영수증을 엽니다.
 2. **건강 데이터(HealthKit)**: 걸음 수·오른 층수·운동 기록을 읽기 전용으로만 요청합니다. 쓰기 권한은 요청하지 않으며(`NSHealthUpdateUsageDescription` 없음), 건강 앱에 기록을 남기지 않습니다. 연결은 선택 사항이고, 거부해도 걸음 수를 직접 입력하고 홈에서 운동을 선택해 시간을 확정할 수 있습니다. 건강 데이터는 개발자 서버로 전송하지 않고 제3자에게 제공하지 않으며 광고에 쓰지 않습니다.
 3. **자동 갱신 구독**: 월간·연간 구독은 해지 전까지 자동 갱신되며, 페이월에 가격·주기·자동 갱신 고지·구독 관리 링크·"구매 내역 복원" 버튼·이용약관·개인정보 처리방침 링크를 모두 배치했습니다. 연간 구독의 7일 무료 체험은 스토어가 자격을 판정하며, 화면에는 자격이 확인된 경우에만 "7일 무료 체험" 문구가 나옵니다.
 4. **일회성 구매**: 기본 종이 디자인 저장과 공유는 항상 무료입니다. 강불 디자인을 여는 비소모성 영수증 팩(한국 기준 ₩1,900)은 구매 복원으로 되살릴 수 있습니다.
@@ -102,7 +102,7 @@
 
 > Calorie (app.calorie.plate) is a food-burning tracker: users place what they ate on a plate and burn it off with steps and workouts. There is no account or sign-in, and all records stay on the device.
 
-1. **Test with manual steps**: On first launch, choose a snack to preview the plate. Select "걸음 직접 입력" (Enter steps manually) or select "건강 앱 연결" (Connect Health) and decline permission. Enter today’s steps and tap "입력한 걸음으로 첫 접시 시작하기" (Start with these steps). Update the total on Home to test completion, then open the receipt from the completion screen or showcase.
+1. **Test with manual steps**: On first launch, choose a snack to preview the plate. Enter today’s total in the field beside "건강 앱 연결" (Connect Health), then tap "입력한 걸음으로 첫 접시 시작하기" (Start with these steps). Update the total on Home to test completion, then open the receipt from the completion screen or showcase.
 2. **HealthKit**: Read-only access to steps, flights climbed and workouts. No write permission is requested and no data is written back to Health. Health access is optional; users can enter steps manually and log workouts on Home by choosing an activity and confirming its duration. Health data is never sent to a developer server, shared with third parties, or used for advertising.
 3. **Auto-renewable subscriptions**: Monthly and yearly plans renew automatically unless cancelled. The paywall shows price, period, auto-renewal disclosure, a subscription management link, a "구매 내역 복원" (Restore Purchases) button, and links to the Terms of Use and Privacy Policy. The 7-day free trial for the yearly plan is eligibility-checked with StoreKit, and the trial copy is only shown when StoreKit confirms eligibility.
 4. **One-time purchase**: Saving and sharing the paper design is always free. The restorable, one-time receipt pack (₩1,900 in Korea) unlocks the blue flame design.
@@ -116,7 +116,7 @@
 
 > 칼로리(app.calorie.plate)는 먹은 음식의 칼로리를 걸음·운동으로 태우는 기록 앱입니다. 로그인 없이 동작하고, 기록은 기기 안에만 저장합니다.
 
-1. **수동 걸음으로 테스트**: 앱을 처음 열고 가벼운 간식을 선택합니다. 예시를 확인한 뒤 "걸음 직접 입력"을 선택합니다. Health Connect 연결을 시도한 뒤 권한을 거부하거나 지원되지 않는 기기에서도 동일하게 걸음을 입력해 첫 접시를 시작할 수 있습니다. 홈에서 오늘의 전체 걸음 수를 다시 입력해 진행률과 완료를 확인한 뒤 영수증을 엽니다.
+1. **수동 걸음으로 테스트**: 앱을 처음 열고 가벼운 간식을 선택합니다. 예시 접시에서 "건강 앱 연결" 옆의 걸음 입력란을 사용합니다. Health Connect 연결을 시도한 뒤 권한을 거부하거나 지원되지 않는 기기에서도 동일하게 걸음을 입력해 첫 접시를 시작할 수 있습니다. 홈에서 오늘의 전체 걸음 수를 다시 입력해 진행률과 완료를 확인한 뒤 영수증을 엽니다.
 2. **수동 운동 기록**: 홈의 "활동 추가"에서 운동 종류(산책·달리기·계단·근력)를 누른 다음 시간 시트에서 기록을 확정합니다.
 3. **Health Connect 선언**: Activity and fitness 유형입니다. 읽는 항목은 `READ_STEPS`, `READ_FLOORS_CLIMBED`, `READ_EXERCISE` 세 가지이며, 모두 태우기 진행률 계산에만 씁니다. 권한 사유 화면은 `androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE` 인텐트로 앱이 열리도록 선언했고, 앱 설정 → "건강 데이터 개인정보 안내"와 "개인정보 처리방침"에서 같은 내용을 확인할 수 있습니다.
 4. **데이터 안전성 양식**: 건강·활동 데이터는 기기 내에서만 처리하고 수집·전송하지 않습니다. 사진은 사용자가 영수증 저장을 선택할 때만 기기 사진첩에 기록하며 서버로 보내지 않습니다. 제3자 공유 없음, 광고 없음.

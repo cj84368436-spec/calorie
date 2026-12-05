@@ -29,7 +29,7 @@ import { color, space, styles as s } from "../src/ui/theme";
 const product: Record<PlanId, { title: string; period: string }> = {
   monthly: { title: "월간 구독", period: "/ 월" },
   yearly: { title: "연간 구독", period: "/ 년" },
-  receipt: { title: "영수증 팩", period: " · 일회성 구매" },
+  receipt: { title: "영수증 디자인 팩", period: " · 일회성 구매" },
 };
 const outcomes: Record<PurchaseOutcome, string> = {
   completed: "구매 권한이 적용되었어요.",
@@ -132,9 +132,10 @@ export default function Paywall() {
                   Pro 구독
                 </Text>
                 <Text style={s.text}>
-                  40종 음식 태우기와 기록은 횟수 제한 없이 무료예요. Pro로
-                  중형·대형 위젯과 진열장 전체 기록을 이용할 수 있어요.
+                  중형·대형 접시 위젯으로 홈 화면을 꾸미고, 진열장에서 전체
+                  기록을 볼 수 있어요.
                 </Text>
+                <Text style={s.muted}>주간·월간 리포트는 준비 중이에요.</Text>
               </View>
             </View>
             {purchaseCard("monthly")}
@@ -147,11 +148,11 @@ export default function Paywall() {
         )}
         <View style={s.block}>
           <Text accessibilityRole="header" style={s.head}>
-            영수증 팩
+            추가 영수증 디자인
           </Text>
           <Text style={s.text}>
             기본 종이 디자인은 횟수 제한 없이 무료로 저장하고 공유할 수 있어요.
-            영수증 팩을 한 번 구매하면 강불 디자인도 사용할 수 있어요.
+            디자인 팩을 한 번 구매하면 강불 테마로도 저장하고 공유할 수 있어요.
           </Text>
           {purchaseCard("receipt")}
         </View>

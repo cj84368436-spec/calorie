@@ -157,7 +157,7 @@ for (const choice of ["manual", "unavailable", "unknown", "ready"] as const) {
     const flow = await screen(t, Onboarding);
     await flow.pick();
     if (choice !== "manual") status = choice;
-    await flow.press(choice === "manual" ? "걸음 직접 입력" : "건강 앱 연결");
+    if (choice !== "manual") await flow.press("건강 앱 연결");
     await flow.press("현재 0보로 첫 접시 시작하기");
     assert.equal(requests, choice === "manual" ? 0 : 1);
     assert.equal(route, "/");
@@ -166,6 +166,18 @@ for (const choice of ["manual", "unavailable", "unknown", "ready"] as const) {
     assert.equal(saved.showcase.length, 0);
   });
 }
+
+test("예시 접시에서 건강 앱 연결을 건너뛰고 같은 화면에 걸음을 입력해 시작한다", async (t) => {
+  const flow = await screen(t, Onboarding);
+  await flow.pick();
+  assert.ok(flow.ui.root.findByProps({ label: "건강 앱 연결" }));
+  await flow.enter("270");
+  assert.equal(day().manualSteps, undefined);
+  await flow.press("입력한 걸음으로 첫 접시 시작하기");
+  assert.equal(requests, 0);
+  assert.equal(day().manualSteps, 270);
+  assert.equal(saved.showcase.length, 1);
+});
 
 test("건강 앱 연결 뒤 실제 걸음이 첫 접시에 적용된다", async (t) => {
   status = "ready";
@@ -179,7 +191,7 @@ test("건강 앱 연결 뒤 실제 걸음이 첫 접시에 적용된다", async 
   assert.equal(saved.showcase.length, 1);
 });
 
-test("홈에서 정정한 최근 분량을 확인 후 재담고 그 항목만 되돌린다", async (t) => {
+test("홈에서 정정한 최근 분량을 한 번에 재담고 그 항목만 되돌린다", async (t) => {
   store.setSettings({ onboarded: true });
   const flow = await screen(t, Home);
   assert.equal(
@@ -193,22 +205,20 @@ test("홈에서 정정한 최근 분량을 확인 후 재담고 그 항목만 �
   const original = day().items[0].uid;
   await act(() => store.correctFood(original, 35));
   await flow.press("지난번과 같게 담기");
-  const confirmSheet = flow.ui.root.findByProps({ title: "지난번과 같게 담기" });
-  await act(() => confirmSheet.props.close());
-  assert.equal(day().items.length, 1);
-  await flow.press("지난번과 같게 담기");
-  const preview = JSON.stringify(flow.ui.toJSON());
-  assert.ok(preview.includes(starterFoods[0].name));
-  assert.ok(preview.includes(starterFoods[0].unit));
-  assert.equal(day().items.length, 1);
-  await flow.press("이 분량으로 담기");
   const copy = day().items[1];
   assert.notEqual(copy.uid, original);
   assert.equal(copy.foodId, starterFoods[0].id);
   assert.equal(copy.qty, 2);
   assert.equal(copy.original, 35);
   assert.equal(saved.showcase.length, 2);
-  await act(() => store.setManualSteps(5100));
+  await flow.press("걸음 직접 입력");
+  assert.equal(
+    flow.ui.root.findByProps({ accessibilityLabel: "오늘 걸음 수" }).props
+      .value,
+    "5000",
+  );
+  await flow.enter("5100");
+  await flow.press("걸음 수 저장");
   const undo = () =>
     flow.ui.root.findByProps({ children: "되돌리기" }).parent!.props.onPress();
   await act(undo);
