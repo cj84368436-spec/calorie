@@ -8,7 +8,7 @@ import {
 import { foodById } from "../data/foods";
 import { color as palette } from "../ui/theme";
 import type { ReceiptDesign } from "./designs";
-import type { ReceiptData } from "./receiptData";
+import { receiptEncouragement, type ReceiptData } from "./receiptData";
 
 export const receiptWidth = 1080;
 export const receiptHeight = 1920;
@@ -135,22 +135,29 @@ export function renderReceipt(
     align: "right",
     ink: color.accent,
   });
-  rule(1327);
-  text("하루 태우기 진행률", left, 1397, 35, { ink: color.muted });
+  text("환산 감량", left, 1362, 35);
+  text(`체지방 약 ${number(receipt.fatGrams)}g`, right, 1362, 38, {
+    align: "right",
+    ink: color.accent,
+    maxWidth: 490,
+  });
+  rule(1400);
+  text("하루 태우기 진행률", left, 1452, 35, { ink: color.muted });
   text(
     `${receipt.percent >= 100 ? 100 : Math.floor(receipt.percent)}%`,
     right,
-    1397,
+    1452,
     38,
     { align: "right" },
   );
   if (receipt.steps !== null) {
-    text("걸음 수", left, 1462, 35, { ink: color.muted });
-    text(`${number(receipt.steps)} 걸음`, right, 1462, 38, { align: "right" });
+    text("걸음 수", left, 1510, 35, { ink: color.muted });
+    text(`${number(receipt.steps)} 걸음`, right, 1510, 38, { align: "right" });
   }
 
   canvas.save();
-  canvas.translate(center, 1604);
+  canvas.translate(center, 1593);
+  canvas.scale(0.85, 0.85);
   canvas.rotate(-7, 0, 0);
   fill(color.success);
   paint.setStyle(PaintStyle.Stroke);
@@ -166,6 +173,14 @@ export function renderReceipt(
     maxWidth: 430,
   });
   canvas.restore();
+
+  text(receiptEncouragement, center, 1708, 32, { align: "center" });
+  // 영수증에 포함된 한글 글꼴로 읽을 수 있도록 근삿값 기호를 풀어 쓴다.
+  text("체지방 1kg당 약 7,700kcal 에너지 소비 기준 추정치", center, 1746, 26, {
+    align: "center",
+    ink: color.muted,
+    maxWidth: right - left,
+  });
 
   surface.flush();
   const data = surface.makeImageSnapshot().encodeToBase64(ImageFormat.PNG);

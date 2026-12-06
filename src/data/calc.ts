@@ -2,6 +2,10 @@
 import { MET, type Exercise } from "./met";
 
 export const DEFAULT_WEIGHT = 65;
+export function fatEquivalentGrams(kcal: number) {
+  return Math.round((Math.max(0, kcal) / 7700) * 1000);
+}
+
 export function kcalPerMinute(type: Exercise, kg = DEFAULT_WEIGHT) {
   return (MET[type] * 3.5 * kg) / 200;
 }

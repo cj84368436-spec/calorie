@@ -1,31 +1,62 @@
 // 첫 간식 분량, 직접 입력 음식 복원과 미확인 열량 표시를 검증한다.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { remainingSteps } from "./calc";
+import { basename } from "node:path";
 
 const previousPngLoader = require.extensions[".png"];
-require.extensions[".png"] = (asset, filename) => { asset.exports = filename; };
-const {
-  foods,
-  starterFoods,
-  foodById,
-  foodCalorieLabel,
-  makeCustomFood,
-} = require("./foods") as typeof import("./foods");
+require.extensions[".png"] = (asset, filename) => {
+  asset.exports = filename;
+};
+const { foods, starterFoods, foodById, foodCalorieLabel, makeCustomFood } =
+  require("./foods") as typeof import("./foods");
 if (previousPngLoader) require.extensions[".png"] = previousPngLoader;
 else delete require.extensions[".png"];
 
-test("첫 음식 12개의 기준량을 65 kg에서 270~6,500걸음으로 계산한다", () => {
-  assert.equal(foods.length, 40);
-  assert.equal(starterFoods.length, 12);
-  assert.equal(new Set(starterFoods.map((food) => food.id)).size, 12);
+test("온보딩에는 기본 커피 대신 기준 분량이 명시된 배달 메뉴를 추천한다", () => {
+  const expected = {
+    malatang: 650,
+    rose_tteokbokki: 550,
+    cheese_balls: 320,
+    whole_chicken: 1800,
+    gopchang_makchang: 600,
+    bossam: 620,
+    tonkatsu: 650,
+    jeyuk_deopbap: 720,
+    guobaorou: 580,
+    brown_sugar_bubble_tea: 420,
+    croffle: 380,
+    pizza: 280,
+  };
+  assert.equal(foods.length, 50);
+  assert.equal(new Set(foods.map((food) => food.id)).size, foods.length);
+  assert.deepEqual(
+    Object.fromEntries(starterFoods.map(({ id, kcal }) => [id, kcal])),
+    expected,
+  );
   for (const food of starterFoods) {
-    const steps = remainingSteps(food.kcal, 65);
-    assert.ok(steps >= 270 && steps <= 6500, food.name);
     assert.equal(foodById(food.id), food);
+    assert.ok(food.unit);
+    assert.notEqual(basename(String(food.icon)), "custom.png");
+    assert.match(String(food.icon), /assets[/\\]foods[/\\].+\.png$/);
   }
-  assert.equal(foodById("pizza").kcal, 280);
-  assert.equal(foodById("starter_pizza").kcal, 140);
+  assert.equal(foodById("cheese_balls").unit, "4개");
+  assert.equal(foodById("whole_chicken").unit, "1마리");
+});
+
+test("기존 커피 메뉴와 소분 ID는 온보딩 교체 후에도 원래 분량과 아이콘으로 복원한다", () => {
+  assert.equal(foodById("americano").kcal, 10);
+  assert.equal(foodById("cafe_latte").kcal, 180);
+  for (const [id, kcal] of Object.entries({
+    chocolate_bar: 63,
+    cookie: 100,
+    cola: 105,
+    nugget: 138,
+    pizza: 140,
+  })) {
+    const old = foodById("starter_" + id);
+    assert.equal(old.kcal, kcal);
+    assert.equal(old.icon, foodById(id).icon);
+  }
 });
 
 test("직접 입력한 음식은 저장된 ID에서 복원한다", () => {

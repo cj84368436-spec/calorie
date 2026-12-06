@@ -1,7 +1,9 @@
-// 부록 B 음식과 오프라인 일러스트를 연결한다.
+// 배달 메뉴와 기존 음식의 기준 분량을 오프라인 일러스트에 연결한다.
 import type { Book } from "./rollover";
 
-export const foods = [
+import deliveryMenus from "./deliveryFoods.json";
+
+const baseFoods = [
   {
     id: "chicken_fried",
     name: "후라이드 치킨",
@@ -127,7 +129,7 @@ export const foods = [
     name: "마라탕",
     cat: "면·중식",
     unit: "1인분",
-    kcal: 700,
+    kcal: 650,
     icon: require("../../assets/foods/malatang.png") as number,
   },
   {
@@ -323,7 +325,13 @@ export const foods = [
     icon: require("../../assets/foods/beer.png") as number,
   },
 ];
-export type Food = (typeof foods)[number];
+export type Food = (typeof baseFoods)[number];
+const icons = new Map(baseFoods.map((food) => [food.id, food.icon]));
+const deliveryFoods = deliveryMenus.map(({ iconId, ...food }) => ({
+  ...food,
+  icon: icons.get(iconId) ?? (require("../../assets/foods/custom.png") as number),
+}));
+export const foods: Food[] = [...deliveryFoods, ...baseFoods];
 export type UnknownFood = Omit<Food, "kcal"> & { kcal: null };
 export type DisplayFood = Food | UnknownFood;
 
@@ -339,22 +347,21 @@ function catalogFood(id: string): Food {
   return food;
 }
 
-export const starterFoods: Food[] = [
-  catalogFood("americano"),
+// 이전 온보딩에서 저장된 소분 메뉴도 같은 ID·분량으로 복원한다.
+const legacyServings = [
   serving("chocolate_bar", "¼개", 63),
-  catalogFood("macaron"),
   serving("cookie", "1개", 100),
   serving("cola", "250ml", 105),
   serving("nugget", "3개", 138),
   serving("pizza", "½조각", 140),
-  catalogFood("bungeoppang"),
-  catalogFood("cafe_latte"),
-  catalogFood("triangle_gimbap"),
-  catalogFood("tanghulu"),
-  catalogFood("chicken_fried"),
 ];
+for (const food of legacyServings) byId.set(food.id, food);
 
-for (const food of starterFoods) byId.set(food.id, food);
+export const starterFoods: Food[] = [
+  catalogFood("malatang"),
+  ...deliveryFoods,
+  catalogFood("pizza"),
+];
 
 const unknownFood: UnknownFood = {
   id: "unknown",

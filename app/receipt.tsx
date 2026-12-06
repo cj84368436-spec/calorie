@@ -10,7 +10,11 @@ import {
 } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { Skia, loadData, type SkTypeface } from "@shopify/react-native-skia";
-import { receiptData, type ReceiptData } from "../src/receipt/receiptData";
+import {
+  receiptData,
+  receiptEncouragement,
+  type ReceiptData,
+} from "../src/receipt/receiptData";
 import {
   receiptHeight,
   receiptWidth,
@@ -26,7 +30,7 @@ import { useDayLog } from "../src/store/useDayLog";
 import { usePro } from "../src/store/usePro";
 import { Button, Page } from "../src/ui/Controls";
 import { color, space, styles as s } from "../src/ui/theme";
-import { demoReceiptNotice } from "../src/legal/notices";
+import { demoReceiptNotice, fatEstimateNotice } from "../src/legal/notices";
 
 export default function Receipt() {
   const { date: param } = useLocalSearchParams<{ date?: string }>();
@@ -166,7 +170,7 @@ function ReceiptPreview({ data, demo }: { data: ReceiptData; demo: boolean }) {
       ) : (
         <>
           <Image
-            accessibilityLabel={`${data.date} 태우기 영수증, 완료 음식 합계 ${Math.round(data.total)} 킬로칼로리`}
+            accessibilityLabel={`${data.date} 태우기 영수증, 완료 음식 합계 ${Math.round(data.total)} 킬로칼로리, 환산 감량 체지방 약 ${data.fatGrams}그램. ${receiptEncouragement}`}
             source={{ uri: `data:image/png;base64,${png}` }}
             style={{
               width: "100%",
@@ -176,6 +180,7 @@ function ReceiptPreview({ data, demo }: { data: ReceiptData; demo: boolean }) {
               borderRadius: space.sm,
             }}
           />
+          <Text style={s.small}>{fatEstimateNotice}</Text>
           {demo ? (
             <Text accessibilityLiveRegion="polite" style={s.muted}>
               {demoReceiptNotice}

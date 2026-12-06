@@ -1,5 +1,8 @@
 // 선택한 날짜에 실제로 완료한 음식을 영수증 항목으로 집계한다.
+import { fatEquivalentGrams } from "../data/calc";
 import type { Book } from "../data/rollover";
+
+export const receiptEncouragement = "오늘도 접시에 도장을 남겼어요!";
 
 export function receiptData(book: Book, date: string) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
@@ -56,6 +59,7 @@ export function receiptData(book: Book, date: string) {
     date,
     foods: [...foods.values()],
     total,
+    fatGrams: fatEquivalentGrams(total),
     steps: day.healthArchived ? null : Math.max(day.steps, day.manualSteps ?? 0),
     percent: day.percent,
   };

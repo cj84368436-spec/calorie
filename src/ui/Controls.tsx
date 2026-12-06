@@ -36,11 +36,18 @@ export function Button({
       style={({ pressed }) => [
         s.button,
         primary && s.primary,
-        wide && { flex: 1 },
+        wide && { flex: 1, paddingHorizontal: space.xs },
         pressed && { opacity: 0.75 },
       ]}
     >
-      <Text style={[s.buttonText, primary && s.white]}>{label}</Text>
+      <Text
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        minimumFontScale={0.85}
+        style={[s.buttonText, primary && s.white]}
+      >
+        {label}
+      </Text>
     </Pressable>
   );
 }

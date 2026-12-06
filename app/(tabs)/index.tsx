@@ -12,7 +12,11 @@ import { Flame as FlameIcon, Layers, Settings2 } from "lucide-react-native";
 import * as Haptics from "expo-haptics";
 import { useAudioPlayer } from "expo-audio";
 import { BurnStage } from "../../src/burn/BurnStage";
-import { remainingMinutes, remainingSteps } from "../../src/data/calc";
+import {
+  fatEquivalentGrams,
+  remainingMinutes,
+  remainingSteps,
+} from "../../src/data/calc";
 import { foodById, lastServing } from "../../src/data/foods";
 import { durations, labels, type Workout } from "../../src/data/met";
 import { totalKcal, type DayLog } from "../../src/data/rollover";
@@ -37,7 +41,7 @@ import { Gauge } from "../../src/ui/Gauge";
 import { Tag } from "../../src/ui/Tag";
 import { useStageVisible } from "../../src/ui/useStageVisible";
 import { color, size, space, styles as s } from "../../src/ui/theme";
-import { demoBadge } from "../../src/legal/notices";
+import { demoBadge, fatEstimateNotice } from "../../src/legal/notices";
 
 type UndoEntry = { id: string; label: string; expiresAt: number };
 
@@ -85,6 +89,7 @@ export default function Main() {
   const current =
     items.find((i) => i.uid === (day.completionUid ?? shown)) ?? top;
   const total = totalKcal(day),
+    burnedKcal = Math.min(total, day.burnKcal),
     left = Math.max(0, total - day.burnKcal),
     kg = book.settings.weight;
   const steps = remainingSteps(left, kg),
@@ -373,11 +378,23 @@ export default function Main() {
             <Gauge percent={pct} duration={reduced || !visible ? 0 : 300} />
             <View style={[s.spread, { gap: space.xs, flexWrap: "wrap" }]}>
               <Text style={s.small}>
-                활동량 기준 추정 ·{" "}
-                {Math.round(Math.min(total, day.burnKcal)).toLocaleString()} /{" "}
+                활동량 기준 추정 · {Math.round(burnedKcal).toLocaleString()} /{" "}
                 {Math.round(total).toLocaleString()} kcal 태웠어요
               </Text>
             </View>
+            {total > 0 && (
+              <View style={{ gap: space.tiny }}>
+                <Text style={[s.head, { color: color.accent }]}>
+                  {day.percent >= 100
+                    ? "오늘 접시 완료!"
+                    : "오늘 접시 태우는 중!"}{" "}
+                  체지방 약{" "}
+                  {fatEquivalentGrams(burnedKcal).toLocaleString("ko-KR")}g에
+                  해당해요
+                </Text>
+                <Text style={s.small}>{fatEstimateNotice}</Text>
+              </View>
+            )}
             {hint && <Text style={s.muted}>{hint}</Text>}
           </View>
           {showResult && (

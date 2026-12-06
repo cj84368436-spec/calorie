@@ -10,6 +10,9 @@ import {
 } from "react-native";
 import { router } from "expo-router";
 import { usePro } from "../src/store/usePro";
+import { Tag } from "../src/ui/Tag";
+import { fatEstimateNotice } from "../src/legal/notices";
+import { fatEquivalentGrams } from "../src/data/calc";
 import { foodById } from "../src/data/foods";
 import { useDayLog } from "../src/store/useDayLog";
 import { Button, Page } from "../src/ui/Controls";
@@ -30,6 +33,7 @@ export default function Showcase() {
     .slice()
     .reverse()
     .sort((a, b) => b.date.localeCompare(a.date) || (b.at ?? 0) - (a.at ?? 0));
+  const lifetimeKcal = book.showcase.reduce((sum, card) => sum + card.kcal, 0);
   const completed = (pro ? recent : recent.slice(0, 60)).filter((c) =>
     inPeriod(c.date),
   );
@@ -78,6 +82,16 @@ export default function Showcase() {
         columnWrapperStyle={{ gap: space.xs }}
         ListHeaderComponent={
           <View style={{ gap: space.sm }}>
+            <Text style={s.head}>
+              누적 태운 열량 {Math.round(lifetimeKcal).toLocaleString("ko-KR")}{" "}
+              kcal
+            </Text>
+            <View style={{ alignItems: "flex-start" }}>
+              <Tag
+                text={`누적 환산 감량 · 체지방 약 ${fatEquivalentGrams(lifetimeKcal).toLocaleString("ko-KR")}g`}
+              />
+            </View>
+            <Text style={s.small}>{fatEstimateNotice}</Text>
             <View style={s.row}>
               {[true, false].map((m) => (
                 <Button
@@ -115,7 +129,9 @@ export default function Showcase() {
         ListEmptyComponent={
           <View style={s.block}>
             <Mascot name="pizza" size={132} style={{ alignSelf: "center" }} />
-            <Text style={s.tag}>아직 완료한 음식이 없어요. 첫 음식을 담아 보세요.</Text>
+            <Text style={s.tag}>
+              아직 완료한 음식이 없어요. 첫 음식을 담아 보세요.
+            </Text>
             <Button
               primary
               label="음식 담기"
@@ -153,7 +169,11 @@ export default function Showcase() {
               />
               <Text style={s.buttonText}>{food.name}</Text>
               <Text style={s.muted}>
-                {item.done ? (item.first ? "첫 태우기" : "태우기 완료") : "미완"}
+                {item.done
+                  ? item.first
+                    ? "첫 태우기"
+                    : "태우기 완료"
+                  : "미완"}
               </Text>
               <Text style={s.small}>{item.date}</Text>
             </Pressable>

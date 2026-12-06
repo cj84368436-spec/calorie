@@ -117,7 +117,9 @@ async function screen(t: TestContext, component: ComponentType) {
       act(async () => ui.root.findByProps({ label }).props.onPress()),
     pick: () =>
       act(() =>
-        ui.root.findByProps({ data: starterFoods }).props.pick(starterFoods[0]),
+        ui.root
+          .findByProps({ data: starterFoods })
+          .props.pick(starterFoods.find((food) => food.id === "pizza")),
       ),
     enter: (value: string) =>
       act(() =>
@@ -141,11 +143,11 @@ test("음식 선택·다시 고르기는 권한과 기록을 건드리지 않고
   assert.equal(requests, 1);
   assert.equal(day().items.length, 0);
   assert.equal(saved.showcase.length, 0);
-  await flow.enter("270");
+  await flow.enter("7600");
   await flow.press("입력한 걸음으로 첫 접시 시작하기");
   assert.equal(route, "/");
   assert.equal(day().steps, 0);
-  assert.equal(day().manualSteps, 270);
+  assert.equal(day().manualSteps, 7600);
   assert.equal(saved.settings.hasEnteredSteps, true);
   assert.equal(day().percent, 100);
   assert.equal(saved.showcase.length, 1);
@@ -171,22 +173,22 @@ test("예시 접시에서 건강 앱 연결을 건너뛰고 같은 화면에 걸
   const flow = await screen(t, Onboarding);
   await flow.pick();
   assert.ok(flow.ui.root.findByProps({ label: "건강 앱 연결" }));
-  await flow.enter("270");
+  await flow.enter("7600");
   assert.equal(day().manualSteps, undefined);
   await flow.press("입력한 걸음으로 첫 접시 시작하기");
   assert.equal(requests, 0);
-  assert.equal(day().manualSteps, 270);
+  assert.equal(day().manualSteps, 7600);
   assert.equal(saved.showcase.length, 1);
 });
 
 test("건강 앱 연결 뒤 실제 걸음이 첫 접시에 적용된다", async (t) => {
   status = "ready";
-  sensorSteps = 270;
+  sensorSteps = 7600;
   const flow = await screen(t, Onboarding);
   await flow.pick();
   await flow.press("건강 앱 연결");
-  await flow.press("현재 270보로 첫 접시 시작하기");
-  assert.equal(day().steps, 270);
+  await flow.press("현재 7,600보로 첫 접시 시작하기");
+  assert.equal(day().steps, 7600);
   assert.equal(day().manualSteps, undefined);
   assert.equal(saved.showcase.length, 1);
 });

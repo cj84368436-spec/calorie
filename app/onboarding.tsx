@@ -1,4 +1,4 @@
-// 간식을 접시에 올려 미리 본 뒤 사용자가 고른 활동 기록으로 첫 접시를 시작한다.
+// 배달 메뉴를 접시에 올려 미리 본 뒤 사용자가 고른 활동 기록으로 첫 접시를 시작한다.
 import { useRef, useState } from "react";
 import { ScrollView, Text, View, useWindowDimensions } from "react-native";
 import { router } from "expo-router";
@@ -89,7 +89,7 @@ export default function Onboarding() {
             <View style={{ flex: 1, gap: space.tiny }}>
               <Text style={s.title}>첫 접시에 뭘 담을까요?</Text>
               <Text style={s.muted}>
-                첫 도장에 도전해 볼까요? 간식을 골라 접시에 올려 봐요.
+                오늘의 배달 메뉴를 골라 봐요. 접시 위에서 어떻게 변할까요?
               </Text>
             </View>
             <Mascot name="burger" size={84} />

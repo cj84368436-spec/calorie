@@ -22,7 +22,9 @@ export function FoodCard({
         food.unit,
         calories,
         favorite ? "즐겨찾기" : "",
-      ].filter(Boolean).join(", ")}
+      ]
+        .filter(Boolean)
+        .join(", ")}
       onPress={onPress}
       style={({ pressed }) => ({
         width,
@@ -37,7 +39,14 @@ export function FoodCard({
       })}
     >
       {favorite && (
-        <Text style={{ position: "absolute", top: 4, right: 8, color: color.accent }}>
+        <Text
+          style={{
+            position: "absolute",
+            top: 4,
+            right: 8,
+            color: color.accent,
+          }}
+        >
           ★
         </Text>
       )}
@@ -46,7 +55,19 @@ export function FoodCard({
         resizeMode="contain"
         style={{ width: 64, height: 51 }}
       />
-      <Text numberOfLines={1} adjustsFontSizeToFit style={s.buttonText}>
+      <Text
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        minimumFontScale={0.8}
+        style={[
+          s.buttonText,
+          {
+            alignSelf: "stretch",
+            textAlign: "center",
+            paddingHorizontal: space.tiny,
+          },
+        ]}
+      >
         {food.name}
       </Text>
       {!!food.unit && (

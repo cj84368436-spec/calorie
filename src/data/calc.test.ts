@@ -2,6 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  fatEquivalentGrams,
   kcalPerMinute,
   remainingMinutes,
   remainingSteps,
@@ -49,4 +50,12 @@ test("빈 접시와 초과 소각", () => {
     remaining: 0,
     percent: 100,
   });
+});
+
+test("태운 kcal를 체지방 등가 g로 환산하고 마지막에 반올림한다", () => {
+  assert.equal(fatEquivalentGrams(0), 0);
+  assert.equal(fatEquivalentGrams(3.84), 0);
+  assert.equal(fatEquivalentGrams(3.86), 1);
+  assert.equal(fatEquivalentGrams(650), 84);
+  assert.equal(fatEquivalentGrams(7700), 1000);
 });

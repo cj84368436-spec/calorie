@@ -44,7 +44,9 @@ test("데모는 실제 접시를 읽지 않고 샘플만 진행하며 실제 기
   const burned = updateDay(demo, { ...day, steps: 30000 }, 100);
   assert.equal(burned.days[burned.date].percent, 100);
   assert.equal(burned.completedUids[burned.date].length, 3);
-  assert.equal(receiptData(burned, burned.date)?.total, 1080);
+  const receipt = receiptData(burned, burned.date);
+  assert.equal(receipt?.total, 1080);
+  assert.equal(receipt.fatGrams, 140);
 
   // 실제 기록은 데모를 한 번도 거치지 않은 상태 그대로다.
   assert.equal(real.date, date);
