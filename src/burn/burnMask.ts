@@ -1,21 +1,24 @@
 // 스키아 셰이더로 음식 알파를 보존하며 아래부터 그을리고 사라지게 한다.
 import { Skia } from "@shopify/react-native-skia";
 import { color, rgb } from "../ui/theme";
+// 경계는 완만한 물결 두 개로만 흔들어 모래알 같은 노이즈가 생기지 않게 한다.
 export const boundary = `float edge(float x) {
-  return bottom-h*p + sin(x*.087)*2.6 + sin(x*.205+.7)*1.55 + sin(x*.43)*.95;
+  return bottom-h*p + sin(x*.019)*3.4 + sin(x*.057+1.7)*1.5;
 }`;
 export const mask = Skia.RuntimeEffect.Make(`
 uniform shader food; uniform float bottom,h,p;
 ${boundary}
 half4 main(float2 xy) {
-  half4 c=food.eval(xy);
-  if(p<=0.0) return c;
+  if(p<=0.0) return food.eval(xy);
   if(p>=1.0) return half4(0);
-  float dist=edge(xy.x)-xy.y;
-  if(dist<0.0) {
-    float grit=fract(sin(dot(floor(xy),float2(12.99,78.23)))*43758.5);
-    float a=c.a*.6*step(.8,grit)*(1.0-smoothstep(0.0,9.0,-dist));
-    return half4(half3(${rgb(color.ash)})*a,a);
-  }
-  return half4(mix(half3(${rgb(color.char)})*c.a,c.rgb,smoothstep(0.0,6.0,dist)),c.a);
+  half4 c=food.eval(xy);
+  if(c.a<=0.003) return c;
+  float d=xy.y-edge(xy.x);
+  // 경계를 지난 픽셀은 짧게 지워지고, 남은 위쪽은 경계에서부터 그을음으로 어두워진다.
+  float fade=1.0-smoothstep(-10.0,2.0,d);
+  float charred=smoothstep(-18.0,-1.0,d);
+  float ember=1.0-smoothstep(0.0,3.5,abs(d+2.5));
+  half3 lit=mix(c.rgb,half3(${rgb(color.char)})*c.a,charred*.8);
+  lit=mix(lit,half3(${rgb(color.orange)})*c.a,ember*.4);
+  return half4(lit*fade,c.a*fade);
 }`)!;

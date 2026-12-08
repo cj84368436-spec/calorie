@@ -55,7 +55,7 @@ export function ManualSteps({
             setError(false);
           }}
           placeholder={onConnect ? "걸음 직접 입력" : "0"}
-          style={[s.input, onConnect && { flex: 1 }]}
+          style={[s.input, onConnect && { flex: 1, minWidth: 0 }]}
         />
       </View>
       {error && (

@@ -327,9 +327,25 @@ const baseFoods = [
 ];
 export type Food = (typeof baseFoods)[number];
 const icons = new Map(baseFoods.map((food) => [food.id, food.icon]));
+// 배달 메뉴는 같은 그림을 돌려쓰지 않고 메뉴마다 자기 그림을 쓴다.
+const menuIcons: Record<string, number> = {
+  rose_tteokbokki: require("../../assets/foods/rose_tteokbokki.png") as number,
+  cheese_balls: require("../../assets/foods/cheese_balls.png") as number,
+  whole_chicken: require("../../assets/foods/whole_chicken.png") as number,
+  gopchang_makchang: require("../../assets/foods/gopchang.png") as number,
+  bossam: require("../../assets/foods/bossam.png") as number,
+  tonkatsu: require("../../assets/foods/tonkatsu.png") as number,
+  jeyuk_deopbap: require("../../assets/foods/jeyuk_deopbap.png") as number,
+  guobaorou: require("../../assets/foods/guobaorou.png") as number,
+  brown_sugar_bubble_tea: require("../../assets/foods/brown_sugar_bubble_tea.png") as number,
+  croffle: require("../../assets/foods/croffle.png") as number,
+};
 const deliveryFoods = deliveryMenus.map(({ iconId, ...food }) => ({
   ...food,
-  icon: icons.get(iconId) ?? (require("../../assets/foods/custom.png") as number),
+  icon:
+    menuIcons[food.id] ??
+    icons.get(iconId) ??
+    (require("../../assets/foods/custom.png") as number),
 }));
 export const foods: Food[] = [...deliveryFoods, ...baseFoods];
 export type UnknownFood = Omit<Food, "kcal"> & { kcal: null };

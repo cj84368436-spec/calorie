@@ -4,6 +4,7 @@ import {
   ActivityIndicator,
   Alert,
   Image,
+  Platform,
   ScrollView,
   Text,
   View,
@@ -16,7 +17,7 @@ import {
   type ReceiptData,
 } from "../src/receipt/receiptData";
 import {
-  receiptHeight,
+  receiptLayout,
   receiptWidth,
   renderReceipt,
 } from "../src/receipt/renderReceipt";
@@ -30,7 +31,7 @@ import { useDayLog } from "../src/store/useDayLog";
 import { usePro } from "../src/store/usePro";
 import { Button, Page } from "../src/ui/Controls";
 import { color, space, styles as s } from "../src/ui/theme";
-import { demoReceiptNotice, fatEstimateNotice } from "../src/legal/notices";
+import { demoReceiptNotice } from "../src/legal/notices";
 
 export default function Receipt() {
   const { date: param } = useLocalSearchParams<{ date?: string }>();
@@ -70,6 +71,7 @@ function ReceiptPreview({ data, demo }: { data: ReceiptData; demo: boolean }) {
   const unlocked = canExportDesign(theme, access);
   const inFlight = useRef(false);
   const [attempt, retry] = useState(0);
+  const aspect = receiptWidth / receiptLayout(data).height;
   const [preview, setPreview] = useState<{
     data: ReceiptData;
     theme: ReceiptDesign;
@@ -113,7 +115,17 @@ function ReceiptPreview({ data, demo }: { data: ReceiptData; demo: boolean }) {
       if (outcome === "locked")
         Alert.alert("강불 디자인을 사용하려면 영수증 팩이 필요해요.");
       if (outcome === "exported" && action === "save")
-        Alert.alert("영수증을 사진에 저장했어요.");
+        Alert.alert(
+          Platform.OS === "web"
+            ? "영수증 이미지를 내려받았어요.\n같은 그림을 앱에서 사진첩에 저장할 수 있어요."
+            : "영수증을 사진에 저장했어요.",
+        );
+      if (outcome === "unsupported")
+        Alert.alert(
+          action === "stories"
+            ? "이 웹 미리보기에서는 인스타그램 스토리 공유가 지원되지 않아요. 앱에서 이용해 주세요"
+            : "이 웹 미리보기에서는 이미지 저장이 지원되지 않아요. 앱에서 이용해 주세요",
+        );
     } catch (error) {
       if (error instanceof ReceiptPermissionError) {
         Alert.alert(
@@ -125,7 +137,9 @@ function ReceiptPreview({ data, demo }: { data: ReceiptData; demo: boolean }) {
           action === "save"
             ? "영수증을 저장하지 못했어요."
             : "영수증을 공유하지 못했어요.",
-          "잠시 후 다시 시도해 주세요.",
+          Platform.OS === "web"
+            ? "이 웹 미리보기에서는 이미지 저장이 지원되지 않아요. 앱에서 이용해 주세요"
+            : "잠시 후 다시 시도해 주세요.",
         );
       }
     } finally {
@@ -176,11 +190,10 @@ function ReceiptPreview({ data, demo }: { data: ReceiptData; demo: boolean }) {
               width: "100%",
               maxWidth: 380,
               alignSelf: "center",
-              aspectRatio: receiptWidth / receiptHeight,
+              aspectRatio: aspect,
               borderRadius: space.sm,
             }}
           />
-          <Text style={s.small}>{fatEstimateNotice}</Text>
           {demo ? (
             <Text accessibilityLiveRegion="polite" style={s.muted}>
               {demoReceiptNotice}

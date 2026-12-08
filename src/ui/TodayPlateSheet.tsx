@@ -1,11 +1,12 @@
 import { useState } from "react";
 import { Keyboard, Pressable, Text, TextInput, View } from "react-native";
+import { Trash2 } from "lucide-react-native";
 import { foodById } from "../data/foods";
 import { maxPlateKcal } from "../data/rollover";
 import { choose, correctFood, discard } from "../store/useDayLog";
 import { progress, usePlate } from "../store/usePlate";
 import { Button, Sheet } from "./Controls";
-import { size, space, styles as s } from "./theme";
+import { color, size, space, styles as s } from "./theme";
 
 export function TodayPlateSheet({
   close,
@@ -41,6 +42,9 @@ export function TodayPlateSheet({
         <>
           <Text style={s.head}>
             {foodById(editing.foodId).name} × {editing.qty}
+            {foodById(editing.foodId).unit
+              ? ` · ${foodById(editing.foodId).unit}`
+              : ""}
           </Text>
           <Text style={s.buttonText}>담은 양 전체의 칼로리 (kcal)</Text>
           <TextInput
@@ -92,30 +96,55 @@ export function TodayPlateSheet({
           {items.map((item) => {
             const food = foodById(item.foodId);
             const title = food.name + " × " + item.qty;
+            const meta = [
+              Math.round(item.kcal).toLocaleString("ko-KR") + " kcal",
+              food.unit,
+            ]
+              .filter(Boolean)
+              .join(" · ");
             return (
               <View key={item.uid} style={s.block}>
-                {item.days === 0 ? (
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={title + " 수정"}
-                    style={({ pressed }) => ({
-                      gap: space.tiny,
-                      minHeight: size.tap,
-                      justifyContent: "center",
-                      opacity: pressed ? 0.75 : 1,
-                    })}
-                    onPress={() => {
-                      edit(item.uid);
-                      setDraft(String(item.kcal));
-                      setError(false);
-                    }}
-                  >
-                    <Text style={s.buttonText}>{title}</Text>
-                    <Text style={s.muted}>{item.kcal} kcal · 수정하기</Text>
-                  </Pressable>
-                ) : (
-                  <Text style={s.buttonText}>{title}</Text>
-                )}
+                <View style={[s.row, { alignItems: "center" }]}>
+                  {item.days === 0 ? (
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={title + " 수정"}
+                      style={({ pressed }) => ({
+                        flex: 1,
+                        minWidth: 0,
+                        gap: space.tiny,
+                        minHeight: size.tap,
+                        justifyContent: "center",
+                        opacity: pressed ? 0.75 : 1,
+                      })}
+                      onPress={() => {
+                        edit(item.uid);
+                        setDraft(String(item.kcal));
+                        setError(false);
+                      }}
+                    >
+                      <Text style={s.buttonText}>{title}</Text>
+                      <Text style={s.muted}>{meta} · 수정하기</Text>
+                    </Pressable>
+                  ) : (
+                    <View style={{ flex: 1, minWidth: 0, gap: space.tiny }}>
+                      <Text style={s.buttonText}>{title}</Text>
+                      <Text style={s.muted}>{meta}</Text>
+                    </View>
+                  )}
+                  {item.days === 0 && (
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={title + " 접시에서 빼기"}
+                      style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
+                      onPress={() => correctFood(item.uid, null)}
+                    >
+                      <View style={s.icon}>
+                        <Trash2 size={19} color={color.muted} />
+                      </View>
+                    </Pressable>
+                  )}
+                </View>
                 <Text style={s.muted}>
                   {food.kcal === null
                     ? "칼로리 확인 필요"

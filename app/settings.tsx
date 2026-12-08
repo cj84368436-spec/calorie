@@ -26,7 +26,7 @@ import { connectHealth, healthConnection } from "../src/ui/healthConnection";
 import { WidgetGuide, widgetHelp } from "../src/ui/WidgetGuide";
 import { ManualSteps } from "../src/ui/ManualSteps";
 import { NotificationSettings } from "../src/ui/NotificationSettings";
-import { Button, Page } from "../src/ui/Controls";
+import { Button, Page, Sheet } from "../src/ui/Controls";
 import { color, space, styles as s } from "../src/ui/theme";
 function Toggle({
   label,
@@ -44,13 +44,16 @@ function Toggle({
         accessibilityLabel={label}
         value={value}
         onValueChange={set}
-        trackColor={{ true: color.accent }}
+        trackColor={{ false: color.track, true: color.accent }}
+        thumbColor={value ? color.paper : color.rim}
+        ios_backgroundColor={color.track}
       />
     </View>
   );
 }
 export default function Settings() {
   const [widgetOpen, setWidgetOpen] = useState(false);
+  const [eraseOpen, setEraseOpen] = useState(false);
   const billing = usePro();
   const book = useDayLog();
   const prefs = book.settings;
@@ -277,23 +280,7 @@ export default function Settings() {
         {!prefs.demo && (
           <Button
             label="내 기록 지우기"
-            onPress={() =>
-              Alert.alert(
-                "내 기록을 지울까요?",
-                "이 기기의 접시와 운동 기록, 설정을 모두 지워요.",
-                [
-                  { text: "취소", style: "cancel" },
-                  {
-                    text: "지우기",
-                    style: "destructive",
-                    onPress: () => {
-                      eraseRecords();
-                      router.replace("/onboarding");
-                    },
-                  },
-                ],
-              )
-            }
+            onPress={() => setEraseOpen(true)}
           />
         )}
         <View style={s.block}>
@@ -323,6 +310,26 @@ export default function Settings() {
           <Text style={s.small}>{safetyNotice}</Text>
         </View>
       </ScrollView>
+      <Sheet
+        open={eraseOpen}
+        close={() => setEraseOpen(false)}
+        title="내 기록을 지울까요?"
+        reducedMotion={prefs.reduceMotion}
+      >
+        <Text style={s.muted}>
+          이 기기의 접시와 운동 기록, 설정을 모두 지워요. 되돌릴 수 없어요.
+        </Text>
+        <Button
+          primary
+          label="지우기"
+          onPress={() => {
+            setEraseOpen(false);
+            eraseRecords();
+            router.replace("/onboarding");
+          }}
+        />
+        <Button label="취소" onPress={() => setEraseOpen(false)} />
+      </Sheet>
       <WidgetGuide open={widgetOpen} close={() => setWidgetOpen(false)} reducedMotion={prefs.reduceMotion} />
     </Page>
   );

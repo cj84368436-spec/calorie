@@ -1,13 +1,45 @@
 // 기록을 복원한 후 라우터를 열고 포그라운드에서 날짜와 건강 기록을 갱신한다.
 import { useEffect, useState } from "react";
 import { ActivityIndicator, AppState, Text, View } from "react-native";
-import { Stack } from "expo-router";
+import { Stack, type ErrorBoundaryProps } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { restore, pollSteps, refreshSurfaces } from "../src/store/useDayLog";
 import { flushSave } from "../src/store/storage";
 import { refreshBilling } from "../src/billing";
 import { Button } from "../src/ui/Controls";
-import { color, styles as s } from "../src/ui/theme";
+import { color, space, styles as s } from "../src/ui/theme";
+/**
+ * 화면을 그리다 오류가 나도 흰 화면으로 죽지 않게 안내와 다시 열기를 보여 준다.
+ * (예: WebGL을 만들 수 없는 브라우저에서 소각 무대를 그릴 때)
+ */
+export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
+  const detail = String(error?.message ?? error ?? "");
+  return (
+    <View
+      style={[
+        s.page,
+        {
+          padding: space.lg,
+          alignItems: "center",
+          justifyContent: "center",
+          gap: space.sm,
+        },
+      ]}
+    >
+      <Text style={s.head}>화면을 그리지 못했어요</Text>
+      <Text style={[s.text, { textAlign: "center" }]}>
+        이 브라우저에서 조각 효과를 켤 수 없어요. 다시 열거나, 앱에서 이용해 주세요.
+      </Text>
+      {!!detail && (
+        <Text style={[s.small, { textAlign: "center" }]} numberOfLines={3}>
+          {detail}
+        </Text>
+      )}
+      <Button label="다시 열기" onPress={() => retry()} />
+    </View>
+  );
+}
+
 export default function Layout() {
   const [ready, setReady] = useState(false),
     [failed, fail] = useState(false),

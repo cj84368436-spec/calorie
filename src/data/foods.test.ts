@@ -43,6 +43,22 @@ test("온보딩에는 기본 커피 대신 기준 분량이 명시된 배달 메
   assert.equal(foodById("whole_chicken").unit, "1마리");
 });
 
+test("음식마다 서로 다른 그림 파일을 써서 다른 음식으로 보이지 않게 한다", () => {
+  const seen = new Map<string, string>();
+  for (const food of foods) {
+    const file = basename(String(food.icon));
+    const previous = seen.get(file);
+    assert.equal(
+      previous,
+      undefined,
+      `${food.id}와 ${previous}가 같은 그림(${file})을 쓴다`,
+    );
+    assert.notEqual(file, "custom.png");
+    seen.set(file, food.id);
+  }
+  assert.equal(seen.size, foods.length);
+});
+
 test("기존 커피 메뉴와 소분 ID는 온보딩 교체 후에도 원래 분량과 아이콘으로 복원한다", () => {
   assert.equal(foodById("americano").kcal, 10);
   assert.equal(foodById("cafe_latte").kcal, 180);

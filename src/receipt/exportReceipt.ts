@@ -9,6 +9,7 @@ import { canExportDesign, type ReceiptDesign } from "./designs";
 import { shareReceipt } from "./shareResult";
 
 export type ReceiptAction = "save" | "stories" | "share";
+export type ReceiptOutcome = "exported" | "cancelled" | "locked" | "unsupported";
 
 export class ReceiptPermissionError extends Error {}
 
@@ -20,6 +21,46 @@ function remove(file: File) {
   } catch {
     // A later export can clean up files still held by another app.
   }
+}
+
+// 웹 미리보기에는 사진첩이 없으므로 그림을 브라우저 다운로드나 공유 시트로 넘긴다.
+async function exportOnWeb(
+  date: string,
+  png: string,
+  action: ReceiptAction,
+): Promise<ReceiptOutcome> {
+  const url = `data:image/png;base64,${png}`;
+  const name = `calorie-${date}.png`;
+  const download = () => {
+    const doc = (globalThis as { document?: any }).document;
+    if (!doc) return false;
+    const anchor = doc.createElement("a");
+    anchor.href = url;
+    anchor.download = name;
+    doc.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    return true;
+  };
+  if (action === "save") return download() ? "exported" : "unsupported";
+  const nav = (globalThis as { navigator?: any }).navigator;
+  if (action === "share" && typeof nav?.share === "function") {
+    try {
+      const blob = await (await fetch(url)).blob();
+      const file = new (globalThis as { File?: any }).File([blob], name, {
+        type: "image/png",
+      });
+      if (typeof nav.canShare !== "function" || nav.canShare({ files: [file] })) {
+        await nav.share({ files: [file], title: "칼로리 태우기 영수증" });
+        return "exported";
+      }
+    } catch {
+      return "cancelled";
+    }
+  }
+  // 스토리 공유는 앱에서만 열린다. 공유 시트도 없으면 내려받기로 대신한다.
+  if (action === "share") return download() ? "exported" : "unsupported";
+  return "unsupported";
 }
 
 async function openInstagramStories(url: string, png: string) {
@@ -51,9 +92,10 @@ export async function exportReceipt(
   png: string,
   action: ReceiptAction,
   design: ReceiptDesign,
-) {
+): Promise<ReceiptOutcome> {
   if (design !== "paper" && getAccess().status === "loading") await initBilling();
   if (!canExportDesign(design, getAccess())) return "locked";
+  if (Platform.OS === "web") return exportOnWeb(date, png, action);
   return (await deliverReceipt(date, png, action)) ? "exported" : "cancelled";
 }
 

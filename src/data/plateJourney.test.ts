@@ -200,7 +200,7 @@ test("홈에서 정정한 최근 분량을 한 번에 재담고 그 항목만 �
     flow.ui.root.findAllByProps({ label: "지난번과 같게 담기" }).length,
     0,
   );
-  await flow.press("걸음 직접 입력");
+  await flow.press("걸음 입력");
   await flow.enter("5000");
   await flow.press("걸음 수 저장");
   await act(() => store.addFood(starterFoods[0], 2));
@@ -213,7 +213,7 @@ test("홈에서 정정한 최근 분량을 한 번에 재담고 그 항목만 �
   assert.equal(copy.qty, 2);
   assert.equal(copy.original, 35);
   assert.equal(saved.showcase.length, 2);
-  await flow.press("걸음 직접 입력");
+  await flow.press("걸음 입력");
   assert.equal(
     flow.ui.root.findByProps({ accessibilityLabel: "오늘 걸음 수" }).props
       .value,

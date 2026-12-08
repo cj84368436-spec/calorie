@@ -1,6 +1,6 @@
 // 모든 음식에 같은 접시, 소각 마스크, 불꽃과 완료 시간축을 적용한다.
 import { useEffect, useState } from "react";
-import { Text, View } from "react-native";
+import { Platform, Text, View } from "react-native";
 import {
   Canvas,
   Group,
@@ -8,6 +8,7 @@ import {
   ImageShader,
   Oval,
   Rect,
+  RoundedRect,
   Shader,
   useImage,
   LinearGradient,
@@ -30,6 +31,8 @@ import { Stamp } from "../ui/Stamp";
 import { mask } from "./burnMask";
 import { Flame } from "./flame";
 import { Particles } from "./particles";
+import { Stage2D } from "./Stage2D";
+import { webglAvailable } from "./webgl";
 
 type Props = {
   food?: DisplayFood;
@@ -49,17 +52,36 @@ function UnderFood({
   food,
   x,
   y,
-  w,
-  h,
+  size: s,
 }: {
   food: DisplayFood;
   x: number;
   y: number;
-  w: number;
-  h: number;
+  size: number;
 }) {
   const im = useImage(food.icon);
-  return <SkImage image={im} x={x} y={y} width={w} height={h} fit="contain" />;
+  return (
+    <Group opacity={0.75}>
+      <RoundedRect
+        x={x}
+        y={y}
+        width={s}
+        height={s}
+        r={s * 0.3}
+        color={color.surface}
+      />
+      {im && (
+        <SkImage
+          image={im}
+          x={x + s * 0.14}
+          y={y + s * 0.14}
+          width={s * 0.72}
+          height={s * 0.72}
+          fit="contain"
+        />
+      )}
+    </Group>
+  );
 }
 function VisibleFlame(props: React.ComponentProps<typeof Flame>) {
   const active = props.kind === props.state;
@@ -89,6 +111,10 @@ export function BurnStage({
   initialProgress = progress,
 }: Props) {
   const img = useImage(food?.icon ?? null);
+  // 스키아 캔버스를 만들 수 없는 브라우저에서는 흰 화면 대신 평면 그림을 쓴다.
+  const [flat] = useState(
+    () => Platform.OS === "web" && !webglAvailable(),
+  );
   const low = useLowPowerMode();
   const p = useSharedValue(initialProgress);
   const clock = useSharedValue(0);
@@ -148,18 +174,21 @@ export function BurnStage({
   const uniforms = useDerivedValue(() => ({ bottom, h: fh, p: p.value }));
   const transform = useDerivedValue(() => {
     const t = elapsed.value;
-    const scale =
+    const pulse =
       reduced || t < 180
         ? 1
         : t < 210
           ? 1 + (0.06 * (t - 180)) / 30
           : Math.max(0.85, 1.06 - (0.21 * (t - 210)) / 80);
+    // 타는 동안 남은 음식이 접시 쪽으로 줄어들어 허공에 뜨지 않는다.
+    const shrink = reduced ? 1 : 1 - 0.3 * Math.min(1, Math.max(0, p.value));
     return [
       {
         translateY:
-          (entry === "rise" ? 26 : -26) * (1 - entryTime.value / 300) ** 2,
+          (entry === "rise" ? 26 : -26) * (1 - entryTime.value / 300) ** 2 +
+          (reduced ? 0 : p.value * fh * 0.05),
       },
-      { scale },
+      { scale: pulse * shrink },
     ];
   });
   const foodAlpha = useDerivedValue(() =>
@@ -170,6 +199,17 @@ export function BurnStage({
     blue.value = withTiming(state === "blue" ? 1 : 0, { duration: 250 });
   }, [state, blue]);
   const shade = useAnimatedStyle(() => ({ opacity: blue.value * 0.26 }));
+  if (flat)
+    return (
+      <Stage2D
+        food={food}
+        progress={progress}
+        width={w}
+        height={h}
+        label={label}
+        notice="이 브라우저에서는 조각 효과를 켤 수 없어 간단한 화면으로 보여드려요"
+      />
+    );
   return (
     <View
       accessible
@@ -225,19 +265,18 @@ export function BurnStage({
           strokeWidth={1.5}
           color={color.rim}
         />
-        {behind
-          .slice(0, 2)
-          .reverse()
-          .map((f, i) => (
+        {behind.slice(0, 2).map((f, i) => {
+          const thumb = Math.min(52, Math.max(34, h * 0.15));
+          return (
             <UnderFood
               key={i}
               food={f}
-              x={w * (i === 0 ? 0.06 : 0.33)}
-              y={h * 0.23}
-              w={w * 0.6}
-              h={h * 0.44}
+              x={w - space.md - thumb - i * (thumb + 6)}
+              y={space.md + 26}
+              size={thumb}
             />
-          ))}
+          );
+        })}
         <Group origin={vec(w / 2, bottom)} transform={transform}>
           {img && (
             <Group opacity={foodAlpha}>

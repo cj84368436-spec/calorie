@@ -86,8 +86,19 @@ export default function Main() {
     [now, setNow] = useState(Date.now);
   const [shown, show] = useState(top?.uid),
     [entering, enter] = useState<"drop" | "rise">();
-  const current =
-    items.find((i) => i.uid === (day.completionUid ?? shown)) ?? top;
+  // 도장이 찍히는 3초 동안만 방금 태운 음식을 붙잡아 두고, 그 뒤에는 다음 접시로 넘긴다.
+  const [resultSettled, settle] = useState(false);
+  useEffect(() => {
+    settle(false);
+    if (!day.completionUid) return;
+    const timer = setTimeout(
+      () => settle(true),
+      quiet || book.settings.reduceMotion ? 1600 : 3600,
+    );
+    return () => clearTimeout(timer);
+  }, [day.completionUid, quiet, book.settings.reduceMotion]);
+  const pinned = resultSettled ? undefined : day.completionUid;
+  const current = items.find((i) => i.uid === (pinned ?? shown)) ?? top;
   const total = totalKcal(day),
     burnedKcal = Math.min(total, day.burnKcal),
     left = Math.max(0, total - day.burnKcal),
@@ -382,7 +393,7 @@ export default function Main() {
                 {Math.round(total).toLocaleString()} kcal 태웠어요
               </Text>
             </View>
-            {total > 0 && (
+            {Math.round(burnedKcal) > 0 && (
               <View style={{ gap: space.tiny }}>
                 <Text style={[s.head, { color: color.accent }]}>
                   {day.percent >= 100
@@ -481,7 +492,7 @@ export default function Main() {
         <View style={s.row}>
           <Button
             wide
-            label="걸음 직접 입력"
+            label="걸음 입력"
             onPress={() => setStepsOpen(true)}
           />
           <Button

@@ -36,7 +36,7 @@ export function Button({
       style={({ pressed }) => [
         s.button,
         primary && s.primary,
-        wide && { flex: 1, paddingHorizontal: space.xs },
+        wide && { flex: 1, minWidth: 0, paddingHorizontal: space.xs },
         pressed && { opacity: 0.75 },
       ]}
     >
@@ -44,7 +44,11 @@ export function Button({
         numberOfLines={1}
         adjustsFontSizeToFit
         minimumFontScale={0.85}
-        style={[s.buttonText, primary && s.white]}
+        style={[
+          s.buttonText,
+          { textAlign: "center" },
+          primary && s.white,
+        ]}
       >
         {label}
       </Text>
