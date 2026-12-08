@@ -246,3 +246,35 @@ test("홈에서 정정한 최근 분량을 한 번에 재담고 그 항목만 �
   await act(undo);
   assert.equal(day().workouts.length, 0);
 });
+
+test("홈에서 전체 접시와 앞 음식의 진행률을 분리하고 완료된 음식은 다음 음식으로 바뀐다", async (t) => {
+  store.setSettings({ onboarded: true, reduceMotion: true });
+  const pizza = starterFoods.find((food) => food.id === "pizza")!;
+  const second = starterFoods.find((food) => food.id !== pizza.id)!;
+  await act(() => { store.addFood(second, 1); store.addFood(pizza, 1); });
+  const pizzaUid = day().items.find((item) => item.foodId === pizza.id)!.uid;
+  await act(() => store.choose(pizzaUid));
+  const flow = await screen(t, Home);
+  const stage = () => flow.ui.root.findByType("BurnStage" as never).props;
+  assert.equal(stage().food.name, pizza.name);
+  assert.equal(stage().progress, 0);
+  assert.match(JSON.stringify(flow.ui.toJSON()), /아직 활동 기록이 없어요/);
+
+  await act(() => store.setManualSteps(3800));
+  const overall = flow.ui.root.findByType("Gauge" as never).props.percent;
+  assert.ok(stage().progress > .49 && stage().progress < .51);
+  assert.ok(overall < 50);
+  assert.doesNotMatch(JSON.stringify(flow.ui.toJSON()), /체지방|보 남음/);
+  assert.match(stage().label, /태우기 50%/);
+
+  await act(async () => {
+    store.setManualSteps(7600);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  });
+  // Wait for the passive effect's next-tick swap (reduced motion skips the cinematic hold).
+  await act(async () => { await new Promise((resolve) => setTimeout(resolve, 5)); });
+  assert.equal(stage().food.name, second.name);
+  assert.equal(day().items.find((item) => item.uid === pizzaUid)!.burned, pizza.kcal);
+  await act(() => store.setManualSteps(40000));
+  assert.match(JSON.stringify(flow.ui.toJSON()), /오늘 접시 완료!/);
+});

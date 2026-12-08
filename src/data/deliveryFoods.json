@@ -5,7 +5,7 @@
     "cat": "분식",
     "unit": "1인분",
     "kcal": 550,
-    "iconId": "tteokbokki"
+    "iconId": "rose_tteokbokki"
   },
   {
     "id": "cheese_balls",
@@ -13,7 +13,7 @@
     "cat": "치킨·고기",
     "unit": "4개",
     "kcal": 320,
-    "iconId": "nugget"
+    "iconId": "cheese_balls"
   },
   {
     "id": "whole_chicken",
@@ -21,7 +21,7 @@
     "cat": "치킨·고기",
     "unit": "1마리",
     "kcal": 1800,
-    "iconId": "chicken_fried"
+    "iconId": "whole_chicken"
   },
   {
     "id": "gopchang_makchang",
@@ -29,7 +29,7 @@
     "cat": "치킨·고기",
     "unit": "1인분",
     "kcal": 600,
-    "iconId": "samgyeopsal"
+    "iconId": "gopchang_makchang"
   },
   {
     "id": "bossam",
@@ -37,7 +37,7 @@
     "cat": "치킨·고기",
     "unit": "1인분",
     "kcal": 620,
-    "iconId": "jokbal"
+    "iconId": "bossam"
   },
   {
     "id": "tonkatsu",
@@ -45,7 +45,7 @@
     "cat": "돈까스·덮밥",
     "unit": "1인분",
     "kcal": 650,
-    "iconId": "chicken_fried"
+    "iconId": "tonkatsu"
   },
   {
     "id": "jeyuk_deopbap",
@@ -53,7 +53,7 @@
     "cat": "돈까스·덮밥",
     "unit": "1그릇",
     "kcal": 720,
-    "iconId": "samgyeopsal"
+    "iconId": "jeyuk_deopbap"
   },
   {
     "id": "guobaorou",
@@ -61,7 +61,7 @@
     "cat": "면·중식",
     "unit": "1인분",
     "kcal": 580,
-    "iconId": "chicken_gangjeong"
+    "iconId": "guobaorou"
   },
   {
     "id": "brown_sugar_bubble_tea",
@@ -69,7 +69,7 @@
     "cat": "음료·주류",
     "unit": "1잔",
     "kcal": 420,
-    "iconId": "milk_tea"
+    "iconId": "brown_sugar_bubble_tea"
   },
   {
     "id": "croffle",
@@ -77,6 +77,6 @@
     "cat": "빵·디저트",
     "unit": "1개",
     "kcal": 380,
-    "iconId": "croissant"
+    "iconId": "croffle"
   }
 ]

@@ -30,6 +30,7 @@ import { Stamp } from "../ui/Stamp";
 import { mask } from "./burnMask";
 import { Flame } from "./flame";
 import { Particles } from "./particles";
+import { clampBurn } from "./burnProgress";
 
 type Props = {
   food?: DisplayFood;
@@ -77,7 +78,7 @@ function VisibleFlame(props: React.ComponentProps<typeof Flame>) {
 export function BurnStage({
   food,
   behind = [],
-  progress,
+  progress: rawProgress,
   state,
   width: w,
   height: h,
@@ -86,13 +87,15 @@ export function BurnStage({
   label,
   entry,
   finale = true,
-  initialProgress = progress,
+  initialProgress = rawProgress,
 }: Props) {
+  const progress = clampBurn(rawProgress);
+  const initial = clampBurn(initialProgress);
   const img = useImage(food?.icon ?? null);
   const low = useLowPowerMode();
-  const p = useSharedValue(initialProgress);
+  const p = useSharedValue(initial);
   const clock = useSharedValue(0);
-  const elapsed = useSharedValue(initialProgress >= 1 ? 1500 : -1);
+  const elapsed = useSharedValue(initial >= 1 ? 1500 : -1);
   const last = useSharedValue(0);
   const slowFrames = useSharedValue(0);
   const entryTime = useSharedValue(entry && !reduced ? 0 : 300);

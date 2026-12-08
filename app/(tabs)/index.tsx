@@ -12,11 +12,7 @@ import { Flame as FlameIcon, Layers, Settings2 } from "lucide-react-native";
 import * as Haptics from "expo-haptics";
 import { useAudioPlayer } from "expo-audio";
 import { BurnStage } from "../../src/burn/BurnStage";
-import {
-  fatEquivalentGrams,
-  remainingMinutes,
-  remainingSteps,
-} from "../../src/data/calc";
+import { displayedBurnPercent, selectBurnFront } from "../../src/burn/burnProgress";
 import { foodById, lastServing } from "../../src/data/foods";
 import { durations, labels, type Workout } from "../../src/data/met";
 import { totalKcal, type DayLog } from "../../src/data/rollover";
@@ -41,7 +37,7 @@ import { Gauge } from "../../src/ui/Gauge";
 import { Tag } from "../../src/ui/Tag";
 import { useStageVisible } from "../../src/ui/useStageVisible";
 import { color, size, space, styles as s } from "../../src/ui/theme";
-import { demoBadge, fatEstimateNotice } from "../../src/legal/notices";
+import { demoBadge } from "../../src/legal/notices";
 
 type UndoEntry = { id: string; label: string; expiresAt: number };
 
@@ -84,18 +80,14 @@ export default function Main() {
   const [list, open] = useState(false),
     [type, select] = useState<Workout>(),
     [now, setNow] = useState(Date.now);
-  const [shown, show] = useState(top?.uid),
+  const [shown, show] = useState<string | undefined>(top?.uid),
     [entering, enter] = useState<"drop" | "rise">();
-  const current =
-    items.find((i) => i.uid === (day.completionUid ?? shown)) ?? top;
-  const total = totalKcal(day),
-    burnedKcal = Math.min(total, day.burnKcal),
-    left = Math.max(0, total - day.burnKcal),
-    kg = book.settings.weight;
-  const steps = remainingSteps(left, kg),
-    walk = remainingMinutes(left, "walk", kg);
-  const pct = day.percent >= 100 ? 100 : Math.min(99, Math.round(day.percent)),
-    reduced = quiet || book.settings.reduceMotion;
+  const completion = pending.length ? undefined : day.completionUid;
+  const current = selectBurnFront(items, top, shown, completion);
+  const total = totalKcal(day);
+  const burnedKcal = Math.min(total, day.burnKcal);
+  const pct = displayedBurnPercent(day.percent / 100);
+  const reduced = quiet || book.settings.reduceMotion;
   const last = day.workouts[day.workouts.length - 1]?.at ?? 0;
   const stepsToday = Math.max(day.steps, day.manualSteps ?? 0);
   const lastVisible = useRef<DayLog | undefined>(undefined);
@@ -128,7 +120,6 @@ export default function Main() {
     Math.max(now, last, day.changedAt, day.blueAt ?? 0),
     day.blueAt,
   );
-  const completion = day.completionUid;
   const [stampShown, setStampShown] = useState<string>();
   useEffect(() => {
     setStampShown(undefined);
@@ -190,19 +181,20 @@ export default function Main() {
     lastFlame.current = state;
   }, [visible, state, sound, book.settings.sound]);
   useEffect(() => {
-    if (
-      !top ||
-      top.uid === shown ||
-      (current?.burned === current?.kcal && !pending.length)
-    )
+    if (!top) {
+      if (shown) show(undefined);
       return;
-    const delay = current && progress(current) >= 1 && !reduced ? 400 : 0;
+    }
+    if (completion || top.uid === shown) return;
+    const delay =
+      current && progress(current) >= 1 && pending.length && !reduced ? 400 : 0;
     const id = setTimeout(() => {
       enter(delay ? "rise" : "drop");
       show(top.uid);
     }, delay);
     return () => clearTimeout(id);
   }, [
+    completion,
     current?.uid,
     current?.burned,
     current?.kcal,
@@ -229,13 +221,17 @@ export default function Main() {
   const unknownCalories = pending.some(
     (item) => foodById(item.foodId).kcal === null,
   );
-  const remaining = unknownCalories
+  const itemProgress = current ? progress(current) : 0;
+  const itemPct = displayedBurnPercent(itemProgress);
+  const title = unknownCalories && total === 0
     ? "칼로리 확인 필요"
     : total === 0
       ? "빈 접시"
-      : pct === 100
-        ? "다 태웠어요"
-        : `${steps.toLocaleString()}보 남음`;
+      : pct === 100 && !unknownCalories
+        ? "오늘 접시 완료!"
+        : burnedKcal > 0
+          ? "오늘 접시 태우는 중"
+          : "아직 활동 기록이 없어요";
   const needsHealth =
     !book.settings.demo &&
     !book.settings.hasEnteredSteps &&
@@ -251,12 +247,15 @@ export default function Main() {
           : current.days === 2
             ? "이틀째 접시를 지키고 있어요"
             : "오래 남은 음식은 접시 목록에서 비울 수 있어요"
-        : total > 0 && total <= 10 && !unknownCalories
-          ? "이건 안 태워도 돼요"
-          : total > 0 && pct < 100 && !unknownCalories
-            ? `산책 약 ${walk}분 · 체중 ${kg}kg 기준`
-            : undefined;
-  const label = `${currentFood?.name ?? "접시"}, ${pct}퍼센트 태우기, ${remaining}`;
+        : unknownCalories
+          ? "칼로리를 입력하면 해당 음식도 계산해요"
+          : undefined;
+  const itemCopy = currentFood
+    ? currentFood.kcal === null
+      ? `${currentFood.name} · 칼로리 확인 필요`
+      : `${currentFood.name} · 태우기 ${itemPct}%`
+    : undefined;
+  const label = itemCopy ?? "빈 접시";
   return (
     <Page>
       <View style={s.bar}>
@@ -318,8 +317,8 @@ export default function Main() {
                 key={current?.uid ?? "empty"}
                 food={currentFood}
                 behind={others}
-                progress={current ? progress(current) : 0}
-                state={current && progress(current) >= 1 ? "done" : state}
+                progress={itemProgress}
+                state={itemProgress >= 1 ? "done" : state}
                 width={stageW}
                 height={stageH}
                 reduced={reduced}
@@ -369,31 +368,24 @@ export default function Main() {
             <View style={[s.spread, { gap: space.xs }]}>
               <Text
                 accessibilityRole="header"
-                style={[s.primaryValue, { flex: 1 }]}
+                style={[s.title, { flex: 1 }]}
               >
-                {remaining}
-              </Text>
-              <Tag text={pct + "%"} />
-            </View>
-            <Gauge percent={pct} duration={reduced || !visible ? 0 : 300} />
-            <View style={[s.spread, { gap: space.xs, flexWrap: "wrap" }]}>
-              <Text style={s.small}>
-                활동량 기준 추정 · {Math.round(burnedKcal).toLocaleString()} /{" "}
-                {Math.round(total).toLocaleString()} kcal 태웠어요
+                {title}
               </Text>
             </View>
+            {itemCopy && <Text style={s.head}>{itemCopy}</Text>}
             {total > 0 && (
-              <View style={{ gap: space.tiny }}>
-                <Text style={[s.head, { color: color.accent }]}>
-                  {day.percent >= 100
-                    ? "오늘 접시 완료!"
-                    : "오늘 접시 태우는 중!"}{" "}
-                  체지방 약{" "}
-                  {fatEquivalentGrams(burnedKcal).toLocaleString("ko-KR")}g에
-                  해당해요
+              <>
+                <View style={[s.spread, { gap: space.xs }]}>
+                  <Text style={s.text}>{unknownCalories ? "칼로리가 있는 음식 기준" : "전체 접시 진행률"}</Text>
+                  <Tag text={pct + "%"} />
+                </View>
+                <Gauge percent={pct} duration={reduced || !visible ? 0 : 300} />
+                <Text style={s.small}>
+                  접시에 반영된 활동량(추정) · {Math.round(burnedKcal).toLocaleString("ko-KR")} /{" "}
+                  {Math.round(total).toLocaleString("ko-KR")} kcal
                 </Text>
-                <Text style={s.small}>{fatEstimateNotice}</Text>
-              </View>
+              </>
             )}
             {hint && <Text style={s.muted}>{hint}</Text>}
           </View>
