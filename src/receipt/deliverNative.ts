@@ -5,9 +5,10 @@ import { Asset, requestPermissionsAsync } from "expo-media-library";
 import { Platform } from "react-native";
 import { requireOptionalNativeModule } from "expo";
 import Share, { Social } from "react-native-share";
+import { ReceiptPermissionError } from "./errors";
 import { shareReceipt } from "./shareResult";
 
-export class ReceiptPermissionError extends Error {}
+export { ReceiptPermissionError };
 
 const cacheLifetime = 15 * 60 * 1000;
 

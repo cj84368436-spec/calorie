@@ -6,7 +6,7 @@ import { canExportDesign, type ReceiptDesign } from "./designs";
 export type ReceiptAction = "save" | "stories" | "share";
 export type ReceiptOutcome = "exported" | "cancelled" | "locked" | "unsupported";
 
-export { ReceiptPermissionError } from "./deliverNative";
+export { ReceiptPermissionError } from "./errors";
 
 // 웹 미리보기에는 사진첩이 없으므로 그림을 브라우저 다운로드나 공유 시트로 넘긴다.
 async function exportOnWeb(
