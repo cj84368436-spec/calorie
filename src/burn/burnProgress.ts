@@ -18,13 +18,17 @@ export function selectBurnFront<T extends { uid: string }>(
   return items.find((item) => item.uid === uid) ?? top;
 }
 
-// A bottom-up cut with a shallow irregular ember line. At empty/full it matches
-// the image boundaries exactly, even when passed fractional dimensions.
+// The hottest spots recede first. The wave tapers at 0 and 100%, and
+// its slope in progress keeps every column moving upwards monotonically.
 export function burnEdge(width: number, height: number, progress: number) {
   const fraction = clampBurn(progress);
   const amount = height * (1 - fraction);
-  const ripple = Math.min(height * 0.04, amount, height - amount);
-  return [0, -0.65, 0.45, -1, 0.68, -0.32, 0.75, -0.52, 0].map(
-    (wave, i) => [width * i / 8, amount + ripple * wave] as const,
-  );
+  const depth = Math.min(height * .115, amount * .85, (height - amount) * .8);
+  return Array.from({ length: 65 }, (_, i) => {
+    const t = i / 64;
+    const heat = Math.sin(Math.PI * t) * (
+      .45 + .30 * Math.sin(7 * Math.PI * t + .3) + .21 * Math.sin(15 * Math.PI * t + .85)
+    );
+    return [width * t, amount - depth * heat] as const;
+  });
 }

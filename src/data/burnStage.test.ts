@@ -7,8 +7,18 @@ test("브라우저 소각은 전체 이미지를 흐리는 대신 아래에서 �
     const edge = burnEdge(80, 100, fraction);
     assert.equal(edge[0][1], 100 * (1 - fraction));
     assert.equal(edge.at(-1)?.[1], 100 * (1 - fraction));
-    assert.ok(edge.every(([, y]) => Math.abs(y - 100 * (1 - fraction)) <= 4));
+    assert.ok(edge.every(([, y]) => Math.abs(y - 100 * (1 - fraction)) <= 12));
   }
+});
+
+test("불꽃이 닿는 곳부터 부드럽게 타고, 진행할수록 같은 지점의 음식은 늘어나지 않는다", () => {
+  const start = burnEdge(100, 100, 0);
+  const early = burnEdge(100, 100, .16);
+  const later = burnEdge(100, 100, .55);
+  assert.ok(start.every(([, y]) => y === 100));
+  assert.ok(early.some(([x, y]) => x > 20 && x < 80 && y <= 76));
+  assert.ok(early.every(([x, y], i) => !i || (x > early[i-1][0] && Math.abs(y - early[i-1][1]) < 4)));
+  assert.ok(later.every(([, y], i) => y < early[i][1]));
 });
 
 test("실제로 완료하기 전에는 현재 음식과 접시의 표시가 100%가 되지 않는다", () => {
