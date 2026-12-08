@@ -25,6 +25,9 @@ import Animated, {
   useAnimatedStyle,
 } from "react-native-reanimated";
 import { useLowPowerMode } from "expo-battery";
+
+// 웹에는 저전력 모드 API가 없어 항상 false로 둔다.
+const useLowPower = Platform.OS === "web" ? () => false : useLowPowerMode;
 import type { DisplayFood } from "../data/foods";
 import type { FlameState } from "../health/cadence";
 import { color, size, space, styles as s } from "../ui/theme";
@@ -116,7 +119,7 @@ export function BurnStage({
   const [flat] = useState(
     () => Platform.OS === "web" && (!webglAvailable() || !skiaReady()),
   );
-  const low = useLowPowerMode();
+  const low = useLowPower();
   const p = useSharedValue(initialProgress);
   const clock = useSharedValue(0);
   const elapsed = useSharedValue(initialProgress >= 1 ? 1500 : -1);
