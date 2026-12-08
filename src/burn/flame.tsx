@@ -10,7 +10,7 @@ import {
 import type { FlameState } from "../health/cadence";
 import { color, rgb } from "../ui/theme";
 import { boundary } from "./burnMask";
-const effect = Skia.RuntimeEffect.Make(`
+const source = `
 uniform float bottom,h,p,cx,w,height,time,level,blue,idle,alpha;
 ${boundary}
 half4 main(float2 xy) {
@@ -37,7 +37,10 @@ half4 main(float2 xy) {
   half3 fire=mix(core,outer,smoothstep(0.0,max(1.0,tip*.8),y));
   float opacity=clamp(a+smoke+sparks,0.0,1.0)*alpha;
   return half4(mix(half3(.48,.45,.43),fire,clamp((a+sparks)/max(.001,a+smoke+sparks),0.0,1.0))*opacity,opacity);
-}`)!;
+}`;
+// 셰이더는 불꽃을 처음 그릴 때 만든다.
+let cached: ReturnType<typeof Skia.RuntimeEffect.Make>;
+const effect = () => (cached ??= Skia.RuntimeEffect.Make(source)!);
 const specs = { idle: [6, 8], slow: [24, 12], fast: [40, 20], blue: [64, 30] };
 export function Flame({
   kind,
@@ -82,7 +85,7 @@ export function Flame({
   }));
   return (
     <Rect x={0} y={0} width={canvasW} height={canvasH}>
-      <Shader source={effect} uniforms={uniforms} />
+      <Shader source={effect()} uniforms={uniforms} />
     </Rect>
   );
 }

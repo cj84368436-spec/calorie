@@ -10,6 +10,7 @@ import {
   Rect,
   RoundedRect,
   Shader,
+  Skia,
   useImage,
   LinearGradient,
   vec,
@@ -28,11 +29,11 @@ import type { DisplayFood } from "../data/foods";
 import type { FlameState } from "../health/cadence";
 import { color, size, space, styles as s } from "../ui/theme";
 import { Stamp } from "../ui/Stamp";
-import { mask } from "./burnMask";
+import { maskEffect } from "./burnMask";
 import { Flame } from "./flame";
 import { Particles } from "./particles";
 import { Stage2D } from "./Stage2D";
-import { webglAvailable } from "./webgl";
+import { skiaReady, webglAvailable } from "./webgl";
 
 type Props = {
   food?: DisplayFood;
@@ -113,7 +114,7 @@ export function BurnStage({
   const img = useImage(food?.icon ?? null);
   // 스키아 캔버스를 만들 수 없는 브라우저에서는 흰 화면 대신 평면 그림을 쓴다.
   const [flat] = useState(
-    () => Platform.OS === "web" && !webglAvailable(),
+    () => Platform.OS === "web" && (!webglAvailable() || !skiaReady()),
   );
   const low = useLowPowerMode();
   const p = useSharedValue(initialProgress);
@@ -281,7 +282,7 @@ export function BurnStage({
           {img && (
             <Group opacity={foodAlpha}>
               <Rect x={x} y={y} width={fw} height={fh}>
-                <Shader source={mask} uniforms={uniforms}>
+                <Shader source={maskEffect()} uniforms={uniforms}>
                   <ImageShader
                     image={img}
                     rect={{ x, y, width: fw, height: fh }}
