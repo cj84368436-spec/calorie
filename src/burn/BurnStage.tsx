@@ -190,7 +190,8 @@ export function BurnStage({
       {
         translateY:
           (entry === "rise" ? 26 : -26) * (1 - entryTime.value / 300) ** 2 +
-          (reduced ? 0 : p.value * fh * 0.05),
+          // 타는 만큼 아래로 내려 남은 조각이 접시 위에 머문다.
+          (reduced ? 0 : p.value * fh * 0.92),
       },
       { scale: pulse * shrink },
     ];
