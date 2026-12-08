@@ -1,9 +1,7 @@
 // 영수증 PNG를 임시 저장하고 사진첩 또는 공유 대상으로 전달한다.
-import { Directory, File, Paths } from "expo-file-system";
-import { Asset, requestPermissionsAsync } from "expo-media-library";
+// 웹에서는 파일 API가 없으므로 브라우저 내려받기·공유 시트로 대신한다.
 import { Platform } from "react-native";
 import { requireOptionalNativeModule } from "expo";
-import Share, { Social } from "react-native-share";
 import { getAccess, initBilling } from "../billing";
 import { canExportDesign, type ReceiptDesign } from "./designs";
 import { shareReceipt } from "./shareResult";
@@ -15,12 +13,19 @@ export class ReceiptPermissionError extends Error {}
 
 const cacheLifetime = 15 * 60 * 1000;
 
-function remove(file: File) {
-  try {
-    if (file.exists) file.delete();
-  } catch {
-    // A later export can clean up files still held by another app.
-  }
+// 네이티브 모듈은 웹에서 불러오는 순간 오류가 나므로 실제로 쓸 때 가져온다.
+function nativeModules() {
+  const fileSystem = require("expo-file-system") as typeof import("expo-file-system");
+  const media = require("expo-media-library") as typeof import("expo-media-library");
+  const shareModule = require("react-native-share") as {
+    default?: typeof import("react-native-share").default;
+  } & typeof import("react-native-share").default;
+  return {
+    ...fileSystem,
+    Asset: media.Asset,
+    requestPermissionsAsync: media.requestPermissionsAsync,
+    Share: shareModule.default ?? shareModule,
+  };
 }
 
 // 웹 미리보기에는 사진첩이 없으므로 그림을 브라우저 다운로드나 공유 시트로 넘긴다.
@@ -63,9 +68,21 @@ async function exportOnWeb(
   return "unsupported";
 }
 
+function remove(file: { exists?: boolean; delete: () => void }) {
+  try {
+    if (file.exists) file.delete();
+  } catch {
+    // A later export can clean up files still held by another app.
+  }
+}
+
 async function openInstagramStories(url: string, png: string) {
   const appId = process.env.EXPO_PUBLIC_META_APP_ID?.trim();
   if (!appId || !/^\d+$/.test(appId)) return false;
+  const { Share } = nativeModules();
+  const Social = (
+    require("react-native-share") as typeof import("react-native-share")
+  ).Social;
   try {
     if (Platform.OS === "ios") {
       const stories = requireOptionalNativeModule<{
@@ -104,6 +121,8 @@ async function deliverReceipt(
   png: string,
   action: ReceiptAction,
 ) {
+  const { Directory, File, Paths, Asset, requestPermissionsAsync, Share } =
+    nativeModules();
   const directory = new Directory(Paths.cache, "calorie-receipts");
   directory.create({ idempotent: true });
   for (const entry of directory.list()) {
