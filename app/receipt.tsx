@@ -67,6 +67,8 @@ function ReceiptPreview({ data, demo }: { data: ReceiptData; demo: boolean }) {
   const [fontError, setFontError] = useState(false);
   const [font, setFont] = useState<SkTypeface>();
   const [busy, setBusy] = useState(false);
+  // 웹에서는 알림 창이 뜨지 않아 화면 안에 결과를 적어 준다.
+  const [notice, setNotice] = useState<string>();
   const access = usePro();
   const unlocked = canExportDesign(theme, access);
   const inFlight = useRef(false);
@@ -106,34 +108,53 @@ function ReceiptPreview({ data, demo }: { data: ReceiptData; demo: boolean }) {
 
   const png =
     preview?.data === data && preview.theme === theme ? preview.png : undefined;
+  function tell(
+    message: string,
+    title: string,
+    detail?: string,
+  ) {
+    if (Platform.OS === "web") setNotice(message);
+    else Alert.alert(title, detail);
+  }
+
   async function run(action: ReceiptAction) {
     if (demo || !png || inFlight.current) return;
     inFlight.current = true;
     setBusy(true);
+    setNotice(undefined);
     try {
       const outcome = await exportReceipt(data.date, png, action, theme);
       if (outcome === "locked")
-        Alert.alert("강불 디자인을 사용하려면 영수증 팩이 필요해요.");
+        tell(
+          "강불 디자인은 영수증 팩을 구매하면 저장할 수 있어요.",
+          "강불 디자인을 사용하려면 영수증 팩이 필요해요.",
+        );
       if (outcome === "exported" && action === "save")
-        Alert.alert(
-          Platform.OS === "web"
-            ? "영수증 이미지를 내려받았어요.\n같은 그림을 앱에서 사진첩에 저장할 수 있어요."
-            : "영수증을 사진에 저장했어요.",
+        tell(
+          "영수증 이미지를 내려받았어요. 같은 그림을 앱에서 사진첩에 저장할 수 있어요.",
+          "영수증을 사진에 저장했어요.",
         );
       if (outcome === "unsupported")
-        Alert.alert(
+        tell(
           action === "stories"
             ? "이 웹 미리보기에서는 인스타그램 스토리 공유가 지원되지 않아요. 앱에서 이용해 주세요"
             : "이 웹 미리보기에서는 이미지 저장이 지원되지 않아요. 앱에서 이용해 주세요",
+          action === "stories"
+            ? "이 웹 미리보기에서는 인스타그램 스토리 공유가 지원되지 않아요."
+            : "이 웹 미리보기에서는 이미지 저장이 지원되지 않아요.",
         );
     } catch (error) {
       if (error instanceof ReceiptPermissionError) {
-        Alert.alert(
+        tell(
+          "사진 저장 권한이 필요해요. 기기 설정에서 사진 저장을 허용해 주세요.",
           "사진 저장 권한이 필요해요.",
           "기기 설정에서 사진 저장을 허용해 주세요.",
         );
       } else {
-        Alert.alert(
+        tell(
+          Platform.OS === "web"
+            ? "이 웹 미리보기에서는 이미지 저장이 지원되지 않아요. 앱에서 이용해 주세요"
+            : "잠시 후 다시 시도해 주세요.",
           action === "save"
             ? "영수증을 저장하지 못했어요."
             : "영수증을 공유하지 못했어요.",
@@ -239,6 +260,11 @@ function ReceiptPreview({ data, demo }: { data: ReceiptData; demo: boolean }) {
                   onPress={() => void run("share")}
                 />
               </View>
+              {!!notice && (
+                <Text accessibilityLiveRegion="polite" style={s.muted}>
+                  {notice}
+                </Text>
+              )}
             </>
           )}
         </>
