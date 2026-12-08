@@ -34,7 +34,7 @@ export function receiptLayout(receipt: ReceiptData) {
   const fatY = rule1 + 167;
   const rule2 = rule1 + 205;
   const percentY = rule2 + 52;
-  const stepsY = rule2 + 58;
+  const stepsY = rule2 + 110;
   const stampY = rule2 + 193;
   const encouragementY = rule2 + 308;
   const noticeY = rule2 + 346;
