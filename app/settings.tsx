@@ -4,7 +4,6 @@ import {
   Alert,
   AppState,
   ScrollView,
-  Switch,
   Text,
   TextInput,
   View,
@@ -27,8 +26,9 @@ import { WidgetGuide, widgetHelp } from "../src/ui/WidgetGuide";
 import { ManualSteps } from "../src/ui/ManualSteps";
 import { NotificationSettings } from "../src/ui/NotificationSettings";
 import { Button, Page, Sheet } from "../src/ui/Controls";
+import { Toggle } from "../src/ui/Toggle";
 import { color, space, styles as s } from "../src/ui/theme";
-function Toggle({
+function SettingToggle({
   label,
   value,
   set,
@@ -39,15 +39,8 @@ function Toggle({
 }) {
   return (
     <View style={s.spread}>
-      <Text style={s.text}>{label}</Text>
-      <Switch
-        accessibilityLabel={label}
-        value={value}
-        onValueChange={set}
-        trackColor={{ false: color.track, true: color.accent }}
-        thumbColor={value ? color.paper : color.rim}
-        ios_backgroundColor={color.track}
-      />
+      <Text style={[s.text, { flex: 1 }]}>{label}</Text>
+      <Toggle label={label} value={value} set={set} />
     </View>
   );
 }
@@ -183,7 +176,7 @@ export default function Settings() {
                 onPress={() => router.push("/paywall")}
               />
               {__DEV__ && (
-                <Toggle
+                <SettingToggle
                   label="결제 목업"
                   value={billing.mode === "mock"}
                   set={(enabled) => {
@@ -217,12 +210,12 @@ export default function Settings() {
         </View>
         <View style={s.block}>
           {widgetHelp && <Button label="위젯 추가 방법" onPress={() => setWidgetOpen(true)} />}
-          <Toggle
+          <SettingToggle
             label="애니메이션 줄이기"
             value={prefs.reduceMotion}
             set={(v) => setSettings({ reduceMotion: v })}
           />
-          <Toggle
+          <SettingToggle
             label="강불 효과음"
             value={prefs.sound}
             set={(v) => setSettings({ sound: v })}
@@ -230,7 +223,7 @@ export default function Settings() {
         </View>
         {__DEV__ && (
           <View style={s.block}>
-            <Toggle
+            <SettingToggle
               label="데모 모드"
               value={prefs.demo}
               set={(v) => {

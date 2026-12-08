@@ -1,13 +1,14 @@
 // 알림을 켜는 동작에서만 운영체제의 권한을 요청한다.
 import { useEffect, useRef, useState } from "react";
-import { Alert, Switch, Text, View } from "react-native";
+import { Alert, Text, View } from "react-native";
 import { requestNotificationPermission } from "../notifications/local";
+import { Toggle } from "./Toggle";
 import {
   defaultNotificationPreferences,
   type NotificationKind,
 } from "../notifications/plan";
 import { setSettings, useDayLog } from "../store/useDayLog";
-import { color, styles as s } from "./theme";
+import { styles as s } from "./theme";
 
 const labels: ReadonlyArray<{ kind: NotificationKind; label: string }> = [
   { kind: "carry", label: "어제 접시에서 옮긴 음식 · 오전 8:30" },
@@ -71,12 +72,11 @@ export function NotificationSettings() {
       {labels.map(({ kind, label }) => (
         <View key={kind} style={s.spread}>
           <Text style={[s.text, { flex: 1 }]}>{label}</Text>
-          <Switch
-            accessibilityLabel={label}
+          <Toggle
+            label={label}
             value={prefs[kind]}
             disabled={pending}
-            onValueChange={(enabled) => void toggle(kind, enabled)}
-            trackColor={{ true: color.accent }}
+            set={(enabled) => void toggle(kind, enabled)}
           />
         </View>
       ))}

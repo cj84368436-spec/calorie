@@ -1,5 +1,5 @@
 // 화면과 셰이더에서 공유하는 색상, 크기, 글꼴, 여백을 정의한다.
-import { StyleSheet } from "react-native";
+import { Platform, StyleSheet } from "react-native";
 export const color = {
   paper: "#FFFBF5",
   surface: "#FFFFFF",
@@ -38,6 +38,9 @@ export const size = {
   foodWidthRatio: 0.87,
   foodHeightRatio: 0.83,
 };
+// 웹은 기본값이 글자 단위 줄바꿈이라 한글 단어가 중간에서 끊긴다. 단어 단위로 끊는다.
+const keepAll = Platform.OS === "web" ? ({ wordBreak: "keep-all" } as const) : null;
+
 export const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: color.paper },
   body: { paddingHorizontal: space.md, gap: space.sm },
@@ -54,13 +57,13 @@ export const styles = StyleSheet.create({
     justifyContent: "space-between",
     paddingHorizontal: space.md,
   },
-  title: { fontSize: 26, fontWeight: "800", color: color.ink },
-  primaryValue: { fontSize: 36, fontWeight: "800", color: color.ink },
-  head: { fontSize: 19, fontWeight: "700", color: color.ink },
-  text: { fontSize: 15, color: color.ink },
-  tag: { fontSize: size.tag, fontWeight: "700", color: color.ink },
-  small: { fontSize: size.caption, color: color.kcal },
-  muted: { fontSize: 14, color: color.muted },
+  title: { fontSize: 26, fontWeight: "800", color: color.ink, ...keepAll },
+  primaryValue: { fontSize: 36, fontWeight: "800", color: color.ink, ...keepAll },
+  head: { fontSize: 19, fontWeight: "700", color: color.ink, ...keepAll },
+  text: { fontSize: 15, color: color.ink, ...keepAll },
+  tag: { fontSize: size.tag, fontWeight: "700", color: color.ink, ...keepAll },
+  small: { fontSize: size.caption, color: color.kcal, ...keepAll },
+  muted: { fontSize: 14, color: color.muted, ...keepAll },
   block: {
     padding: space.md,
     borderRadius: size.radius,
@@ -78,7 +81,7 @@ export const styles = StyleSheet.create({
     justifyContent: "center",
   },
   primary: { backgroundColor: color.accent },
-  buttonText: { color: color.ink, fontWeight: "700", fontSize: 15 },
+  buttonText: { color: color.ink, fontWeight: "700", fontSize: 15, ...keepAll },
   white: { color: color.surface },
   icon: {
     minWidth: size.tap,

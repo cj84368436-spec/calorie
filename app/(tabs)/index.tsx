@@ -232,6 +232,9 @@ export default function Main() {
           Math.max(size.tap, viewportHeight - summaryHeight - space.sm),
         )
       : targetHeight;
+  // 작은 화면에서도 완료 결과와 영수증 버튼이 한 화면에 들어오도록 무대를 조금 줄인다.
+  const shownStageH =
+    showResult && height < 700 ? Math.max(220, stageH - 44) : stageH;
   const currentFood = current ? foodById(current.foodId) : undefined;
   const others = pending
     .filter((i) => i.uid !== current?.uid)
@@ -332,20 +335,21 @@ export default function Main() {
                 progress={current ? progress(current) : 0}
                 state={current && progress(current) >= 1 ? "done" : state}
                 width={stageW}
-                height={stageH}
+                height={shownStageH}
                 reduced={reduced}
-                initialProgress={startProgress}
+                initialProgress={startProgress ?? 0}
                 entry={
                   entering ??
                   (current && Date.now() - current.addedAt < 1200
                     ? "drop"
                     : undefined)
                 }
+                ignite={!!current && Date.now() - current.addedAt < 2500}
                 finale={!!completion}
                 label={label}
               />
             ) : (
-              <View style={{ height: stageH }} />
+              <View style={{ height: shownStageH }} />
             )}
             <Pressable
               style={[
@@ -387,12 +391,14 @@ export default function Main() {
               <Tag text={pct + "%"} />
             </View>
             <Gauge percent={pct} duration={reduced || !visible ? 0 : 300} />
-            <View style={[s.spread, { gap: space.xs, flexWrap: "wrap" }]}>
-              <Text style={s.small}>
-                활동량 기준 추정 · {Math.round(burnedKcal).toLocaleString()} /{" "}
-                {Math.round(total).toLocaleString()} kcal 태웠어요
-              </Text>
-            </View>
+            {pct < 100 && (
+              <View style={[s.spread, { gap: space.xs, flexWrap: "wrap" }]}>
+                <Text style={s.small}>
+                  활동량 기준 추정 · {Math.round(burnedKcal).toLocaleString()} /{" "}
+                  {Math.round(total).toLocaleString()} kcal 태웠어요
+                </Text>
+              </View>
+            )}
             {Math.round(burnedKcal) > 0 && (
               <View style={{ gap: space.tiny }}>
                 <Text style={[s.head, { color: color.accent }]}>
@@ -409,19 +415,33 @@ export default function Main() {
             {hint && <Text style={s.muted}>{hint}</Text>}
           </View>
           {showResult && (
-            <>
-              <Text accessibilityLiveRegion="polite" style={s.head}>
+            <View style={[s.row, { gap: space.xs }]}>
+              <Text
+                accessibilityLiveRegion="polite"
+                style={[
+                  s.head,
+                  {
+                    flex: 1,
+                    minWidth: 0,
+                    flexShrink: 1,
+                    fontSize: 16,
+                    lineHeight: 21,
+                  },
+                ]}
+              >
                 오늘 {todayCards.length}번째 태우기 · 총{" "}
                 {Math.round(
                   todayCards.reduce((sum, card) => sum + card.kcal, 0),
                 ).toLocaleString()}{" "}
                 kcal
               </Text>
-              <Button
-                label="태우기 영수증"
-                onPress={() => router.push("/receipt")}
-              />
-            </>
+              <View style={{ flexShrink: 0 }}>
+                <Button
+                  label="영수증"
+                  onPress={() => router.push("/receipt")}
+                />
+              </View>
+            </View>
           )}
         </ScrollView>
         {undo && visible && (

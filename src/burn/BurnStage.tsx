@@ -1,5 +1,5 @@
 // 모든 음식에 같은 접시, 소각 마스크, 불꽃과 완료 시간축을 적용한다.
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Platform, Text, View } from "react-native";
 import {
   Canvas,
@@ -51,6 +51,7 @@ type Props = {
   entry?: "drop" | "rise";
   finale?: boolean;
   initialProgress?: number;
+  ignite?: boolean;
 };
 function UnderFood({
   food,
@@ -113,6 +114,7 @@ export function BurnStage({
   entry,
   finale = true,
   initialProgress = progress,
+  ignite,
 }: Props) {
   const img = useImage(food?.icon ?? null);
   // 스키아 캔버스를 만들 수 없는 브라우저에서는 흰 화면 대신 평면 그림을 쓴다.
@@ -120,14 +122,40 @@ export function BurnStage({
     () => Platform.OS === "web" && (!webglAvailable() || !skiaReady()),
   );
   const low = useLowPower();
-  const p = useSharedValue(initialProgress);
+  const done = progress >= 1;
+  // 방금 담은 음식이 이미 걸음으로 다 타 버린 날에도 타는 과정을 한 번 보여 준다.
+  const igniteRef = useRef(false);
+  const [igniting, setIgniting] = useState(false);
+  const p = useSharedValue(ignite ? 0 : initialProgress);
   const clock = useSharedValue(0);
-  const elapsed = useSharedValue(initialProgress >= 1 ? 1500 : -1);
+  const elapsed = useSharedValue(
+    initialProgress >= 1 && !ignite ? 1500 : -1,
+  );
   const last = useSharedValue(0);
   const slowFrames = useSharedValue(0);
   const entryTime = useSharedValue(entry && !reduced ? 0 : 300);
-  const done = progress >= 1;
   useEffect(() => {
+    if (igniteRef.current || !ignite || !done || reduced) return;
+    igniteRef.current = true;
+    p.value = 0;
+    elapsed.value = -1;
+    setIgniting(true);
+  }, [ignite, done, reduced, elapsed, p]);
+  useEffect(() => {
+    if (!igniting) return;
+    p.value = withTiming(1, {
+      duration: 1100,
+      easing: Easing.inOut(Easing.quad),
+    });
+    const id = setTimeout(() => {
+      elapsed.value = 0;
+      igniteRef.current = false;
+      setIgniting(false);
+    }, 1100);
+    return () => clearTimeout(id);
+  }, [igniting, elapsed, p]);
+  useEffect(() => {
+    if (igniteRef.current && done) return;
     if (done && elapsed.value < 0 && !reduced) {
       p.value = withSequence(
         withTiming(0.95, { duration: 60 }),
@@ -151,7 +179,7 @@ export function BurnStage({
     if ((low || slowFrames.value > 18) && dt < 32) return;
     last.value = frame.timestamp;
     const step = Math.min(dt, 64);
-    if (!reduced && !done) clock.value += step;
+    if (!reduced && (!done || igniting)) clock.value += step;
     if (elapsed.value >= 0 && elapsed.value < 1500)
       elapsed.value = Math.min(1500, elapsed.value + step);
     if (entryTime.value < 300)
@@ -160,12 +188,15 @@ export function BurnStage({
   useEffect(() => {
     ticker.setActive(!!food && (!reduced || done));
     if (!done) return;
-    const stop = setTimeout(() => {
-      elapsed.value = 1500;
-      ticker.setActive(false);
-    }, 1520);
+    const stop = setTimeout(
+      () => {
+        elapsed.value = 1500;
+        ticker.setActive(false);
+      },
+      igniting ? 1100 + 1520 : 1520,
+    );
     return () => clearTimeout(stop);
-  }, [done, food, reduced, ticker, elapsed]);
+  }, [done, food, reduced, ticker, elapsed, igniting]);
   const ratio = img ? img.width() / img.height() : 1;
   const fw = Math.min(
       w * size.foodWidthRatio,
@@ -186,12 +217,14 @@ export function BurnStage({
           : Math.max(0.85, 1.06 - (0.21 * (t - 210)) / 80);
     // 타는 동안 남은 음식이 접시 쪽으로 줄어들어 허공에 뜨지 않는다.
     const shrink = reduced ? 1 : 1 - 0.3 * Math.min(1, Math.max(0, p.value));
+    // 점화 연출에서는 접시 아래로 너무 빨리 잠기지 않게 내려가는 폭을 제한한다.
+    const sunk = igniting ? Math.min(p.value, 0.3) : p.value;
     return [
       {
         translateY:
           (entry === "rise" ? 26 : -26) * (1 - entryTime.value / 300) ** 2 +
           // 타는 만큼 아래로 내려 남은 조각이 접시 위에 머문다.
-          (reduced ? 0 : p.value * fh * 0.92),
+          (reduced ? 0 : sunk * fh * 0.92),
       },
       { scale: pulse * shrink },
     ];
@@ -304,7 +337,7 @@ export function BurnStage({
               <VisibleFlame
                 key={kind}
                 kind={kind}
-                state={state}
+                state={igniting ? "fast" : state}
                 p={p}
                 clock={clock}
                 bottom={bottom}
