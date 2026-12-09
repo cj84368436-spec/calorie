@@ -7,6 +7,8 @@ import {
   foodById,
   foods,
   makeCustomFood,
+  searchFoods,
+  searchKey,
   type Food,
 } from "../src/data/foods";
 import { addFood, setSettings, useDayLog } from "../src/store/useDayLog";
@@ -27,10 +29,6 @@ function knownFoods(ids: string[]) {
   return Array.from(new Set(ids), foodById).filter(
     (food): food is Food => food.kcal !== null,
   );
-}
-
-function searchKey(value: string) {
-  return value.normalize("NFC").toLowerCase().replace(/\s/g, "");
 }
 
 export default function Add() {
@@ -60,14 +58,17 @@ export default function Add() {
   );
 
   const catalog = [...foods, ...knownFoods(customIds)];
-  const source =
+  const term = searchKey(query);
+  const universe =
     view === "최근"
       ? recent
       : view === "즐겨찾기"
         ? knownFoods(favorites)
-        : catalog.filter((item) => category === "전체" || item.cat === category);
-  const term = searchKey(query);
-  const matches = source.filter((item) => searchKey(item.name).includes(term));
+        : catalog;
+  // 검색어가 있으면 고른 카테고리 칩과 무관하게 전체 음식에서 찾는다.
+  const matches = term
+    ? searchFoods(universe, query)
+    : universe.filter((item) => category === "전체" || item.cat === category);
   const emptyMessage = term
     ? "검색 결과가 없어요."
     : view === "최근"
@@ -114,7 +115,11 @@ export default function Add() {
           placeholder="음식 이름으로 검색"
           placeholderTextColor={color.muted}
           value={query}
-          onChangeText={setQuery}
+          onChangeText={(value) => {
+            setQuery(value);
+            // 검색을 시작하면 접혀 있던 카테고리 필터를 풀어 전체에서 보여 준다.
+            if (value.trim() && category !== "전체") setCategory("전체");
+          }}
           clearButtonMode="while-editing"
           returnKeyType="search"
           style={[s.input, { backgroundColor: color.surface }]}

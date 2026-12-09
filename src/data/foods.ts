@@ -430,6 +430,18 @@ export function foodCalorieLabel(food: DisplayFood) {
   return food.kcal === null ? "칼로리 확인 필요" : food.kcal + " kcal";
 }
 
+// 검색어는 공백과 대소문자를 무시하고 이름 안에서 찾는다.
+export function searchKey(value: string) {
+  return value.normalize("NFC").toLowerCase().replace(/\s/g, "");
+}
+
+export function searchFoods<T extends { name: string }>(list: T[], query: string) {
+  const term = searchKey(query);
+  return term
+    ? list.filter((item) => searchKey(item.name).includes(term))
+    : list;
+}
+
 // 이월된 잔량 대신 실제로 마지막에 담았던 분량을 찾는다.
 export function lastServing(days: Book["days"]) {
   for (const date of Object.keys(days).sort().reverse()) {

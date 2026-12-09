@@ -7,8 +7,14 @@ const previousPngLoader = require.extensions[".png"];
 require.extensions[".png"] = (asset, filename) => {
   asset.exports = filename;
 };
-const { foods, starterFoods, foodById, foodCalorieLabel, makeCustomFood } =
-  require("./foods") as typeof import("./foods");
+const {
+  foods,
+  starterFoods,
+  foodById,
+  foodCalorieLabel,
+  makeCustomFood,
+  searchFoods,
+} = require("./foods") as typeof import("./foods");
 if (previousPngLoader) require.extensions[".png"] = previousPngLoader;
 else delete require.extensions[".png"];
 
@@ -92,4 +98,15 @@ test("모르는 ID는 원래 음식으로 표시하지 않고 열량 확인이 �
     assert.notEqual(food.icon, foodById("chicken_fried").icon);
     assert.equal(foodCalorieLabel(food), "칼로리 확인 필요");
   }
+});
+
+test("검색은 카테고리와 무관하게 이름에 들어간 음식을 모두 찾는다", () => {
+  const latte = searchFoods(foods, "라떼").map((food) => food.id);
+  assert.ok(latte.includes("cafe_latte"));
+  assert.ok(latte.length >= 2); // 카페라떼·바닐라라떼처럼 다른 카테고리에 있어도 찾는다
+  assert.ok(searchFoods(foods, "  ").length === foods.length);
+  // 띄어쓰기와 대소문자는 무시한다
+  const noSpace = searchFoods(foods, "아메리카 노");
+  assert.ok(noSpace.some((food) => food.id === "americano"));
+  assert.equal(searchFoods(foods, "없는음식이름").length, 0);
 });

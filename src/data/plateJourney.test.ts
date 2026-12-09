@@ -91,6 +91,8 @@ require.extensions[".wav"] = (asset) => {
 
 const store =
   require("../store/useDayLog") as typeof import("../store/useDayLog");
+const { flameState } =
+  require("../health/cadence") as typeof import("../health/cadence");
 const { starterFoods } = require("./foods") as typeof import("./foods");
 const Onboarding = require("../../app/onboarding").default;
 const Home = require("../../app/(tabs)/index").default;
@@ -129,6 +131,25 @@ async function screen(t: TestContext, component: ComponentType) {
       ),
   };
 }
+
+test("걸음을 직접 입력하면 방금 걸은 것으로 보고 불꽃이 타오른다", async () => {
+  const now = Date.now();
+  assert.equal(
+    flameState(0, day().cadence, day().changedAt, 0, now, day().blueAt),
+    "idle",
+  );
+  await act(async () => store.setManualSteps(6000));
+  assert.equal(day().manualSteps, 6000);
+  assert.ok(day().changedAt > 0, "직접 입력하면 changedAt이 채워진다");
+  assert.equal(
+    flameState(0, day().cadence, day().changedAt, 0, Date.now(), day().blueAt),
+    "slow",
+  );
+  // 줄여 입력하는 것은 새 활동이 아니므로 불꽃 시간을 연장하지 않는다.
+  const kept = day().changedAt;
+  await act(async () => store.setManualSteps(5000));
+  assert.equal(day().changedAt, kept);
+});
 
 test("음식 선택·다시 고르기는 권한과 기록을 건드리지 않고, 거부 후 수동 걸음으로 첫 도장을 만든다", async (t) => {
   const flow = await screen(t, Onboarding);

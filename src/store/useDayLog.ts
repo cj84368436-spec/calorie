@@ -252,9 +252,19 @@ export function repeatLastFood(expectedUid: string) {
 }
 export function setManualSteps(steps: number) {
   if (!Number.isSafeInteger(steps) || steps < 0) return;
-  editDay((day) => ({ ...day, manualSteps: steps }), {
-    settings: { ...book.settings, hasEnteredSteps: true },
-  });
+  editDay(
+    (day) => {
+      // 직접 입력한 걸음도 방금 걸은 활동으로 보고 불꽃이 타오르게 한다.
+      const before = Math.max(day.steps, day.manualSteps ?? 0);
+      const after = Math.max(day.steps, steps);
+      return {
+        ...day,
+        manualSteps: steps,
+        changedAt: after > before ? Date.now() : day.changedAt,
+      };
+    },
+    { settings: { ...book.settings, hasEnteredSteps: true } },
+  );
 }
 
 export function inject(steps: number, cadence: number) {

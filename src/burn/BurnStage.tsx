@@ -33,6 +33,7 @@ import type { FlameState } from "../health/cadence";
 import { color, size, space, styles as s } from "../ui/theme";
 import { Stamp } from "../ui/Stamp";
 import { maskEffect } from "./burnMask";
+import { burnPlacement } from "./plate";
 import { Flame } from "./flame";
 import { Particles } from "./particles";
 import { Stage2D } from "./Stage2D";
@@ -215,18 +216,17 @@ export function BurnStage({
         : t < 210
           ? 1 + (0.06 * (t - 180)) / 30
           : Math.max(0.85, 1.06 - (0.21 * (t - 210)) / 80);
-    // 타는 동안 남은 음식이 접시 쪽으로 줄어들어 허공에 뜨지 않는다.
-    const shrink = reduced ? 1 : 1 - 0.3 * Math.min(1, Math.max(0, p.value));
-    // 점화 연출에서는 접시 아래로 너무 빨리 잠기지 않게 내려가는 폭을 제한한다.
-    const sunk = igniting ? Math.min(p.value, 0.3) : p.value;
+    // 타는 동안 남은 음식이 접시 쪽으로 줄면서 잘린 경계가 접시 면에 붙어 있게 한다.
+    const placement = reduced
+      ? { scale: 1, translateY: 0 }
+      : burnPlacement(p.value, fh);
     return [
       {
         translateY:
           (entry === "rise" ? 26 : -26) * (1 - entryTime.value / 300) ** 2 +
-          // 타는 만큼 아래로 내려 남은 조각이 접시 위에 머문다.
-          (reduced ? 0 : sunk * fh * 0.92),
+          placement.translateY,
       },
-      { scale: pulse * shrink },
+      { scale: pulse * placement.scale },
     ];
   });
   const foodAlpha = useDerivedValue(() =>

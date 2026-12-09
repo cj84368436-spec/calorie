@@ -225,16 +225,14 @@ export default function Main() {
   if (!book.settings.onboarded) return <Redirect href="/onboarding" />;
   const stageW = width - 2 * space.md,
     targetHeight = height * size.stageRatio;
+  // 무대는 남은 높이에 맞추되, 너무 납작해지지 않게 최소 높이를 둔다.
   const stageH =
     viewportHeight && summaryHeight
       ? Math.min(
           targetHeight,
-          Math.max(size.tap, viewportHeight - summaryHeight - space.sm),
+          Math.max(200, viewportHeight - summaryHeight - space.sm),
         )
       : targetHeight;
-  // 작은 화면에서도 완료 결과와 영수증 버튼이 한 화면에 들어오도록 무대를 조금 줄인다.
-  const shownStageH =
-    showResult && height < 700 ? Math.max(220, stageH - 44) : stageH;
   const currentFood = current ? foodById(current.foodId) : undefined;
   const others = pending
     .filter((i) => i.uid !== current?.uid)
@@ -335,7 +333,7 @@ export default function Main() {
                 progress={current ? progress(current) : 0}
                 state={current && progress(current) >= 1 ? "done" : state}
                 width={stageW}
-                height={shownStageH}
+                height={stageH}
                 reduced={reduced}
                 initialProgress={startProgress ?? 0}
                 entry={
@@ -349,7 +347,7 @@ export default function Main() {
                 label={label}
               />
             ) : (
-              <View style={{ height: shownStageH }} />
+              <View style={{ height: stageH }} />
             )}
             <Pressable
               style={[
@@ -414,35 +412,6 @@ export default function Main() {
             )}
             {hint && <Text style={s.muted}>{hint}</Text>}
           </View>
-          {showResult && (
-            <View style={[s.row, { gap: space.xs }]}>
-              <Text
-                accessibilityLiveRegion="polite"
-                style={[
-                  s.head,
-                  {
-                    flex: 1,
-                    minWidth: 0,
-                    flexShrink: 1,
-                    fontSize: 16,
-                    lineHeight: 21,
-                  },
-                ]}
-              >
-                오늘 {todayCards.length}번째 태우기 · 총{" "}
-                {Math.round(
-                  todayCards.reduce((sum, card) => sum + card.kcal, 0),
-                ).toLocaleString()}{" "}
-                kcal
-              </Text>
-              <View style={{ flexShrink: 0 }}>
-                <Button
-                  label="영수증"
-                  onPress={() => router.push("/receipt")}
-                />
-              </View>
-            </View>
-          )}
         </ScrollView>
         {undo && visible && (
           <View
@@ -486,6 +455,32 @@ export default function Main() {
         )}
       </View>
       <View style={[s.body, { paddingVertical: space.xs }]}>
+        {showResult && (
+          <View style={[s.row, { gap: space.xs }]}>
+            <Text
+              accessibilityLiveRegion="polite"
+              style={[
+                s.head,
+                {
+                  flex: 1,
+                  minWidth: 0,
+                  flexShrink: 1,
+                  fontSize: 16,
+                  lineHeight: 21,
+                },
+              ]}
+            >
+              오늘 {todayCards.length}번째 태우기 · 총{" "}
+              {Math.round(
+                todayCards.reduce((sum, card) => sum + card.kcal, 0),
+              ).toLocaleString()}{" "}
+              kcal
+            </Text>
+            <View style={{ flexShrink: 0 }}>
+              <Button label="영수증" onPress={() => router.push("/receipt")} />
+            </View>
+          </View>
+        )}
         <View style={s.row}>
           <Button
             wide
