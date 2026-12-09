@@ -140,7 +140,7 @@ export default function Add() {
           ))}
         </ScrollView>
       </View>
-      {view === "찾아보기" && (
+      {view === "찾아보기" && !term && (
         <View>
           <ScrollView
             horizontal
