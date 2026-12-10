@@ -129,6 +129,20 @@ export function BurnStage({
   const [igniting, setIgniting] = useState(false);
   const p = useSharedValue(ignite ? 0 : initialProgress);
   const clock = useSharedValue(0);
+  const heat = useSharedValue(0);
+  const previousProgress = useRef(initialProgress);
+  useEffect(() => {
+    const advances = progress > previousProgress.current;
+    previousProgress.current = progress;
+    if (reduced || (!advances && !igniting)) {
+      if (reduced || progress === 0) heat.value = 0;
+      return;
+    }
+    heat.value = withSequence(
+      withTiming(1, { duration: 115 }),
+      withTiming(0, { duration: igniting ? 1185 : 780 }),
+    );
+  }, [progress, igniting, reduced, heat]);
   const elapsed = useSharedValue(
     initialProgress >= 1 && !ignite ? 1500 : -1,
   );
@@ -207,7 +221,6 @@ export function BurnStage({
   const bottom = Math.min(h * 0.86, h * 0.53 + fh / 2),
     x = (w - fw) / 2,
     y = bottom - fh;
-  const uniforms = useDerivedValue(() => ({ bottom, h: fh, p: p.value }));
   const transform = useDerivedValue(() => {
     const t = elapsed.value;
     const pulse =
@@ -237,6 +250,14 @@ export function BurnStage({
     blue.value = withTiming(state === "blue" ? 1 : 0, { duration: 250 });
   }, [state, blue]);
   const shade = useAnimatedStyle(() => ({ opacity: blue.value * 0.26 }));
+  const uniforms = useDerivedValue(() => ({
+    bottom,
+    h: fh,
+    p: p.value,
+    heat: heat.value,
+    blue: blue.value,
+    time: reduced ? 0 : clock.value / 1000,
+  }));
   if (flat)
     return (
       <Stage2D

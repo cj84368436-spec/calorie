@@ -31,7 +31,8 @@ import { useDayLog } from "../src/store/useDayLog";
 import { usePro } from "../src/store/usePro";
 import { Button, Page } from "../src/ui/Controls";
 import { color, space, styles as s } from "../src/ui/theme";
-import { demoReceiptNotice } from "../src/legal/notices";
+import { burnDisplay } from "../src/data/burnDisplay";
+import { demoReceiptNotice, fatEstimateNotice } from "../src/legal/notices";
 
 export default function Receipt() {
   const { date: param } = useLocalSearchParams<{ date?: string }>();
@@ -108,6 +109,18 @@ function ReceiptPreview({ data, demo }: { data: ReceiptData; demo: boolean }) {
 
   const png =
     preview?.data === data && preview.theme === theme ? preview.png : undefined;
+  const burn = burnDisplay(data.total);
+  const foodCount = data.foods.reduce((sum, food) => sum + food.qty, 0);
+  const previewLabel = [
+    `${data.date} 태우기 영수증`,
+    burn.hasBurn ? `완료 음식 합계 ${burn.spokenKcal}` : `완료 음식 ${foodCount}개`,
+    burn.fatGrams === null
+      ? null
+      : `에너지 환산 체지방 약 ${burn.fatGrams}그램 상당. ${fatEstimateNotice}`,
+    receiptEncouragement,
+  ]
+    .filter(Boolean)
+    .join(". ");
   function tell(
     message: string,
     title: string,
@@ -170,105 +183,111 @@ function ReceiptPreview({ data, demo }: { data: ReceiptData; demo: boolean }) {
   }
 
   return (
-    <ScrollView contentContainerStyle={[s.body, { paddingVertical: space.md }]}>
-      <View style={s.row}>
-        <Button
-          wide
-          label="종이 영수증"
-          primary={theme === "paper"}
-          onPress={() => setTheme("paper")}
-        />
-        <Button
-          wide
-          label={
-            canExportDesign("blue", access)
-              ? "강불 영수증"
-              : "강불 · 팩 미리보기"
-          }
-          primary={theme === "blue"}
-          onPress={() => setTheme("blue")}
-        />
-      </View>
-      {fontError || png === null ? (
-        <>
-          <Text style={s.text}>영수증 미리보기를 만들지 못했어요.</Text>
+    <>
+      <ScrollView
+        style={{ flex: 1 }}
+        contentContainerStyle={[s.body, { paddingVertical: space.md }]}
+      >
+        <View style={s.row}>
           <Button
-            label="다시 만들기"
-            onPress={() => retry((value) => value + 1)}
+            wide
+            label="종이 영수증"
+            primary={theme === "paper"}
+            onPress={() => setTheme("paper")}
           />
-        </>
-      ) : !png ? (
-        <ActivityIndicator
-          color={color.accent}
-          accessibilityLabel="영수증 만드는 중"
-        />
-      ) : (
-        <>
-          <Image
-            accessibilityLabel={`${data.date} 태우기 영수증, 완료 음식 합계 ${Math.round(data.total)} 킬로칼로리, 환산 감량 체지방 약 ${data.fatGrams}그램. ${receiptEncouragement}`}
-            source={{ uri: `data:image/png;base64,${png}` }}
-            style={{
-              width: "100%",
-              maxWidth: 380,
-              alignSelf: "center",
-              aspectRatio: aspect,
-              borderRadius: space.sm,
-            }}
+          <Button
+            wide
+            label={
+              canExportDesign("blue", access)
+                ? "강불 영수증"
+                : "강불 · 팩 미리보기"
+            }
+            primary={theme === "blue"}
+            onPress={() => setTheme("blue")}
           />
-          {demo ? (
+        </View>
+        {fontError || png === null ? (
+          <>
+            <Text style={s.text}>영수증 미리보기를 만들지 못했어요.</Text>
+            <Button
+              label="다시 만들기"
+              onPress={() => retry((value) => value + 1)}
+            />
+          </>
+        ) : !png ? (
+          <ActivityIndicator
+            color={color.accent}
+            accessibilityLabel="영수증 만드는 중"
+          />
+        ) : (
+          <>
+            <Image
+              accessible
+              accessibilityLabel={previewLabel}
+              source={{ uri: `data:image/png;base64,${png}` }}
+              style={{
+                width: "100%",
+                maxWidth: 380,
+                alignSelf: "center",
+                aspectRatio: aspect,
+                borderRadius: space.sm,
+              }}
+            />
+            {demo ? (
+              <Text accessibilityLiveRegion="polite" style={s.muted}>
+                {demoReceiptNotice}
+              </Text>
+            ) : !unlocked ? (
+              <Text style={s.muted}>
+                강불 디자인은 영수증 팩에 들어 있어요. 종이 디자인은 언제든
+                무료로 저장하고 공유할 수 있어요.
+              </Text>
+            ) : null}
+          </>
+        )}
+      </ScrollView>
+      {png && !fontError && !demo && (
+        <View
+          style={[
+            s.body,
+            {
+              gap: space.xs,
+              paddingVertical: space.sm,
+              borderTopWidth: 1,
+              borderColor: color.line,
+            },
+          ]}
+        >
+          {!!notice && (
             <Text accessibilityLiveRegion="polite" style={s.muted}>
-              {demoReceiptNotice}
+              {notice}
             </Text>
-          ) : busy ? (
+          )}
+          {busy ? (
             <ActivityIndicator
               color={color.accent}
               accessibilityLabel="영수증 내보내는 중"
             />
           ) : !unlocked ? (
-            <>
-              <Text style={s.muted}>
-                강불 디자인은 영수증 팩에 들어 있어요. 종이 디자인은 언제든
-                무료로 저장하고 공유할 수 있어요.
-              </Text>
-              <Button
-                primary
-                label="영수증 디자인 팩 보기"
-                onPress={() =>
-                  router.push({
-                    pathname: "/paywall",
-                    params: { product: "receipt" },
-                  })
-                }
-              />
-            </>
+            <Button
+              primary
+              label="영수증 디자인 팩 보기"
+              onPress={() =>
+                router.push({
+                  pathname: "/paywall",
+                  params: { product: "receipt" },
+                })
+              }
+            />
           ) : (
             <>
-              <Button
-                primary
-                label="사진에 저장"
-                onPress={() => void run("save")}
-              />
-              <View style={s.row}>
-                <Button
-                  wide
-                  label="인스타그램 스토리"
-                  onPress={() => void run("stories")}
-                />
-                <Button
-                  wide
-                  label="다른 앱으로 공유"
-                  onPress={() => void run("share")}
-                />
-              </View>
-              {!!notice && (
-                <Text accessibilityLiveRegion="polite" style={s.muted}>
-                  {notice}
-                </Text>
-              )}
+              <Button primary label="사진에 저장" onPress={() => void run("save")} />
+              <Button label="인스타그램 스토리" onPress={() => void run("stories")} />
+              <Button label="다른 앱으로 공유" onPress={() => void run("share")} />
             </>
           )}
-        </>
+        </View>
       )}
-    </ScrollView>
+    </>
   );
 }

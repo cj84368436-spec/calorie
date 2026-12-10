@@ -13,10 +13,10 @@ import * as Haptics from "expo-haptics";
 import { useAudioPlayer } from "expo-audio";
 import { BurnStage } from "../../src/burn/BurnStage";
 import {
-  fatEquivalentGrams,
   remainingMinutes,
   remainingSteps,
 } from "../../src/data/calc";
+import { burnDisplay } from "../../src/data/burnDisplay";
 import { foodById, lastServing } from "../../src/data/foods";
 import { durations, labels, type Workout } from "../../src/data/met";
 import { totalKcal, type DayLog } from "../../src/data/rollover";
@@ -248,6 +248,10 @@ export default function Main() {
       : pct === 100
         ? "다 태웠어요"
         : `${steps.toLocaleString()}보 남음`;
+  const burned = burnDisplay(burnedKcal);
+  const completedBurn = burnDisplay(
+    todayCards.reduce((sum, card) => sum + card.kcal, 0),
+  );
   const needsHealth =
     !book.settings.demo &&
     !book.settings.hasEnteredSteps &&
@@ -389,25 +393,24 @@ export default function Main() {
               <Tag text={pct + "%"} />
             </View>
             <Gauge percent={pct} duration={reduced || !visible ? 0 : 300} />
-            {pct < 100 && (
-              <View style={[s.spread, { gap: space.xs, flexWrap: "wrap" }]}>
-                <Text style={s.small}>
-                  활동량 기준 추정 · {Math.round(burnedKcal).toLocaleString()} /{" "}
-                  {Math.round(total).toLocaleString()} kcal 태웠어요
-                </Text>
-              </View>
+            {total > 0 && !burned.hasBurn && (
+              <Text style={s.small}>아직 태운 칼로리가 없어요</Text>
             )}
-            {Math.round(burnedKcal) > 0 && (
+            {burned.hasBurn && (
               <View style={{ gap: space.tiny }}>
                 <Text style={[s.head, { color: color.accent }]}>
-                  {day.percent >= 100
-                    ? "오늘 접시 완료!"
-                    : "오늘 접시 태우는 중!"}{" "}
-                  체지방 약{" "}
-                  {fatEquivalentGrams(burnedKcal).toLocaleString("ko-KR")}g에
-                  해당해요
+                  {pct >= 100 ? "오늘 접시 완료!" : "오늘 접시 태우는 중!"}
                 </Text>
-                <Text style={s.small}>{fatEstimateNotice}</Text>
+                <Text style={s.small}>
+                  활동량 기준 추정 · {burned.kcalLabel} 태웠어요
+                  {pct < 100 ? ` · 목표 ${burnDisplay(total).kcalLabel}` : ""}
+                </Text>
+                {burned.fatLabel && (
+                  <>
+                    <Text style={s.small}>{burned.fatLabel}</Text>
+                    <Text style={s.small}>{fatEstimateNotice}</Text>
+                  </>
+                )}
               </View>
             )}
             {hint && <Text style={s.muted}>{hint}</Text>}
@@ -470,11 +473,8 @@ export default function Main() {
                 },
               ]}
             >
-              오늘 {todayCards.length}번째 태우기 · 총{" "}
-              {Math.round(
-                todayCards.reduce((sum, card) => sum + card.kcal, 0),
-              ).toLocaleString()}{" "}
-              kcal
+              오늘 {todayCards.length}번째 태우기
+              {completedBurn.hasBurn ? ` · 총 ${completedBurn.kcalLabel}` : ""}
             </Text>
             <View style={{ flexShrink: 0 }}>
               <Button label="영수증" onPress={() => router.push("/receipt")} />

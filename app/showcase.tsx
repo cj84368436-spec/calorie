@@ -12,7 +12,7 @@ import { router } from "expo-router";
 import { usePro } from "../src/store/usePro";
 import { Tag } from "../src/ui/Tag";
 import { fatEstimateNotice } from "../src/legal/notices";
-import { fatEquivalentGrams } from "../src/data/calc";
+import { burnDisplay } from "../src/data/burnDisplay";
 import { foodById } from "../src/data/foods";
 import { useDayLog } from "../src/store/useDayLog";
 import { Button, Page } from "../src/ui/Controls";
@@ -34,9 +34,11 @@ export default function Showcase() {
     .reverse()
     .sort((a, b) => b.date.localeCompare(a.date) || (b.at ?? 0) - (a.at ?? 0));
   const lifetimeKcal = book.showcase.reduce((sum, card) => sum + card.kcal, 0);
+  const lifetimeBurn = burnDisplay(lifetimeKcal);
   const completed = (pro ? recent : recent.slice(0, 60)).filter((c) =>
     inPeriod(c.date),
   );
+  const periodBurn = burnDisplay(completed.reduce((n, c) => n + c.kcal, 0));
   const unfinished = book.unfinished
     .filter((c) => inPeriod(c.date))
     .slice()
@@ -82,16 +84,17 @@ export default function Showcase() {
         columnWrapperStyle={{ gap: space.xs }}
         ListHeaderComponent={
           <View style={{ gap: space.sm }}>
-            <Text style={s.head}>
-              누적 태운 열량 {Math.round(lifetimeKcal).toLocaleString("ko-KR")}{" "}
-              kcal
-            </Text>
-            <View style={{ alignItems: "flex-start" }}>
-              <Tag
-                text={`누적 환산 감량 · 체지방 약 ${fatEquivalentGrams(lifetimeKcal).toLocaleString("ko-KR")}g`}
-              />
-            </View>
-            <Text style={s.small}>{fatEstimateNotice}</Text>
+            {lifetimeBurn.hasBurn && (
+              <Text style={s.head}>누적 태운 열량 {lifetimeBurn.kcalLabel}</Text>
+            )}
+            {lifetimeBurn.fatLabel && (
+              <>
+                <View style={{ alignItems: "flex-start" }}>
+                  <Tag text={lifetimeBurn.fatLabel} />
+                </View>
+                <Text style={s.small}>{fatEstimateNotice}</Text>
+              </>
+            )}
             <View style={s.row}>
               {[true, false].map((m) => (
                 <Button
@@ -102,13 +105,12 @@ export default function Showcase() {
                 />
               ))}
             </View>
-            <Text style={s.head}>
-              완료 {completed.length}개 ·{" "}
-              {Math.round(
-                completed.reduce((n, c) => n + c.kcal, 0),
-              ).toLocaleString()}{" "}
-              kcal
-            </Text>
+            {completed.length > 0 && (
+              <Text style={s.head}>
+                완료 {completed.length}개
+                {periodBurn.hasBurn ? ` · ${periodBurn.kcalLabel}` : ""}
+              </Text>
+            )}
             {completed[0] && (
               <Button
                 label="영수증 만들기"

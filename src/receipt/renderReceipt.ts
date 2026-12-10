@@ -5,6 +5,8 @@ import {
   Skia,
   type SkTypeface,
 } from "@shopify/react-native-skia";
+import { Platform } from "react-native";
+import { burnDisplay } from "../data/burnDisplay";
 import { foodById } from "../data/foods";
 import { color as palette } from "../ui/theme";
 import type { ReceiptDesign } from "./designs";
@@ -21,6 +23,7 @@ const koreanDate = (iso: string) => {
 
 // 항목 수에 맞춰 종이 높이를 정해 가운데 빈 종이가 생기지 않게 한다.
 export function receiptLayout(receipt: ReceiptData) {
+  const hasFatEstimate = burnDisplay(receipt.total).fatGrams !== null;
   const compact = receipt.foods.length > 9;
   const rowCount = compact
     ? Math.ceil(receipt.foods.length / 2)
@@ -32,13 +35,13 @@ export function receiptLayout(receipt: ReceiptData) {
   const rule1 = rowsBottom + 10;
   const totalY = rule1 + 92;
   const fatY = rule1 + 167;
-  const rule2 = rule1 + 205;
+  const rule2 = rule1 + (hasFatEstimate ? 205 : 132);
   const percentY = rule2 + 52;
   const stepsY = rule2 + 110;
   const stampY = rule2 + 193;
   const encouragementY = rule2 + 308;
   const noticeY = rule2 + 346;
-  const paperBottom = noticeY + 46;
+  const paperBottom = (hasFatEstimate ? noticeY : encouragementY) + 46;
   return {
     compact,
     rowCount,
@@ -75,10 +78,11 @@ export function renderReceipt(
           success: "#145494",
         };
   const layout = receiptLayout(receipt);
-  const surface = Skia.Surface.MakeOffscreen(
-    receiptWidth,
-    layout.height,
-  );
+  const burn = burnDisplay(receipt.total);
+  // WebGL can be disabled even when CanvasKit can render the still image on CPU.
+  const surface = Platform.OS === "web"
+    ? Skia.Surface.Make(receiptWidth, layout.height)
+    : Skia.Surface.MakeOffscreen(receiptWidth, layout.height);
   if (!surface) throw new Error("Receipt surface unavailable");
   const canvas = surface.getCanvas();
   const paint = Skia.Paint();
@@ -173,24 +177,35 @@ export function renderReceipt(
     text(label, start, y, layout.rowFontSize, {
       maxWidth: (end - start) * 0.73,
     });
-    text(number(entry.kcal), end, y, layout.rowFontSize, {
+    const amount =
+      entry.kcal === 0
+        ? "-"
+        : entry.kcal > 0 && Math.round(entry.kcal) === 0
+          ? "1 미만"
+          : number(entry.kcal);
+    text(amount, end, y, layout.rowFontSize, {
       align: "right",
       maxWidth: (end - start) * 0.25,
     });
   });
 
   rule(layout.rule1);
-  text("태운 칼로리 합계", left, layout.totalY, 43);
-  text(`${number(receipt.total)} kcal`, right, layout.totalY + 2, 56, {
-    align: "right",
-    ink: color.accent,
-  });
-  text("환산 감량", left, layout.fatY, 35);
-  text(`체지방 약 ${number(receipt.fatGrams)}g`, right, layout.fatY, 38, {
-    align: "right",
-    ink: color.accent,
-    maxWidth: 490,
-  });
+  text(burn.hasBurn ? "태운 칼로리 합계" : "태우기 기록", left, layout.totalY, 43);
+  text(
+    burn.hasBurn ? burn.kcalLabel : `음식 ${number(receipt.foods.reduce((sum, food) => sum + food.qty, 0))}개`,
+    right,
+    layout.totalY + 2,
+    56,
+    { align: "right", ink: color.accent, maxWidth: 490 },
+  );
+  if (burn.fatGrams !== null) {
+    text("에너지 환산", left, layout.fatY, 35);
+    text(`체지방 약 ${number(burn.fatGrams)}g 상당`, right, layout.fatY, 38, {
+      align: "right",
+      ink: color.accent,
+      maxWidth: 490,
+    });
+  }
   rule(layout.rule2);
   text("하루 태우기 진행률", left, layout.percentY, 35, { ink: color.muted });
   text(
@@ -229,14 +244,16 @@ export function renderReceipt(
   text(receiptEncouragement, center, layout.encouragementY, 32, {
     align: "center",
   });
-  // 영수증에 포함된 한글 글꼴로 읽을 수 있도록 근삿값 기호를 풀어 쓴다.
-  text(
-    "체지방 1kg당 약 7,700kcal 에너지 소비 기준 추정치",
-    center,
-    layout.noticeY,
-    26,
-    { align: "center", ink: color.muted, maxWidth: right - left },
-  );
+  if (burn.fatGrams !== null) {
+    // 영수증에 포함된 한글 글꼴로 읽을 수 있도록 근삿값 기호를 풀어 쓴다.
+    text(
+      "체지방 1kg당 약 7,700kcal 에너지 소비 기준 추정치",
+      center,
+      layout.noticeY,
+      26,
+      { align: "center", ink: color.muted, maxWidth: right - left },
+    );
+  }
 
   surface.flush();
   const data = surface.makeImageSnapshot().encodeToBase64(ImageFormat.PNG);
