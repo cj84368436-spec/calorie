@@ -102,7 +102,25 @@ function VisibleFlame(props: React.ComponentProps<typeof Flame>) {
   }, [active]);
   return active || linger ? <Flame {...props} /> : null;
 }
-export function BurnStage({
+// 스키아 캔버스를 만들 수 없는 브라우저에서는 흰 화면 대신 평면 그림을 쓴다.
+// 스키아 갈고리(useImage 등)는 캔버스킷이 없으면 던지므로, 쓸 수 있을 때만 아래 무대를 연다.
+export function BurnStage(props: Props) {
+  const flat = Platform.OS === "web" && (!webglAvailable() || !skiaReady());
+  if (flat)
+    return (
+      <Stage2D
+        food={props.food}
+        progress={props.progress}
+        width={props.width}
+        height={props.height}
+        label={props.label}
+        notice="이 브라우저에서는 조각 효과를 켤 수 없어 간단한 화면으로 보여드려요"
+      />
+    );
+  return <SkiaStage {...props} />;
+}
+
+function SkiaStage({
   food,
   behind = [],
   progress,
@@ -118,10 +136,6 @@ export function BurnStage({
   ignite,
 }: Props) {
   const img = useImage(food?.icon ?? null);
-  // 스키아 캔버스를 만들 수 없는 브라우저에서는 흰 화면 대신 평면 그림을 쓴다.
-  const [flat] = useState(
-    () => Platform.OS === "web" && (!webglAvailable() || !skiaReady()),
-  );
   const low = useLowPower();
   const done = progress >= 1;
   // 방금 담은 음식이 이미 걸음으로 다 타 버린 날에도 타는 과정을 한 번 보여 준다.
@@ -258,17 +272,6 @@ export function BurnStage({
     blue: blue.value,
     time: reduced ? 0 : clock.value / 1000,
   }));
-  if (flat)
-    return (
-      <Stage2D
-        food={food}
-        progress={progress}
-        width={w}
-        height={h}
-        label={label}
-        notice="이 브라우저에서는 조각 효과를 켤 수 없어 간단한 화면으로 보여드려요"
-      />
-    );
   return (
     <View
       accessible

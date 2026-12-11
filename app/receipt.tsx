@@ -32,6 +32,7 @@ import { usePro } from "../src/store/usePro";
 import { Button, Page } from "../src/ui/Controls";
 import { color, space, styles as s } from "../src/ui/theme";
 import { burnDisplay } from "../src/data/burnDisplay";
+import { skiaReady } from "../src/burn/webgl";
 import { demoReceiptNotice, fatEstimateNotice } from "../src/legal/notices";
 
 export default function Receipt() {
@@ -208,7 +209,11 @@ function ReceiptPreview({ data, demo }: { data: ReceiptData; demo: boolean }) {
         </View>
         {fontError || png === null ? (
           <>
-            <Text style={s.text}>영수증 미리보기를 만들지 못했어요.</Text>
+            <Text style={s.text}>
+              {Platform.OS === "web" && !skiaReady()
+                ? "이 브라우저에서는 영수증 그림을 만들 수 없어요. 앱에서 저장해 주세요."
+                : "영수증 미리보기를 만들지 못했어요."}
+            </Text>
             <Button
               label="다시 만들기"
               onPress={() => retry((value) => value + 1)}

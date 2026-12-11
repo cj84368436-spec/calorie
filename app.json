@@ -19,6 +19,7 @@
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#71BBDF"
       },
+      "blockedPermissions": ["android.permission.SYSTEM_ALERT_WINDOW"],
       "permissions": [
         "android.permission.health.READ_STEPS",
         "android.permission.health.READ_FLOORS_CLIMBED",
@@ -74,6 +75,6 @@
       "@bacons/apple-targets",
       "./plugins/withPlateAndroidWidgets"
     ],
-    "platforms": ["ios", "android"]
+    "platforms": ["ios", "android", "web"]
   }
 }

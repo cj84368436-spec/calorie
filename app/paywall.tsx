@@ -131,10 +131,8 @@ export default function Paywall() {
                 <Text accessibilityRole="header" style={s.head}>
                   Pro 구독
                 </Text>
-                <Text style={s.text}>
-                  중형·대형 접시 위젯으로 홈 화면을 꾸미고, 진열장에서 전체
-                  기록을 볼 수 있어요.
-                </Text>
+                <Text style={s.text}>홈 화면 중형·대형 접시 위젯</Text>
+                <Text style={s.text}>진열장 전체 기록 (무료는 최근 60개)</Text>
                 <Text style={s.muted}>주간·월간 리포트는 준비 중이에요.</Text>
               </View>
             </View>
