@@ -52,11 +52,6 @@ export default function Paywall() {
   const receiptOnly = focus === "receipt";
   const [notice, setNotice] = useState("");
   const working = billing.busy || billing.status === "loading";
-  // 스토어를 읽지 못한 환경에서도 가격이 사라지지 않게 목록 가격을 함께 보여 준다.
-  const prices = billing.plans
-    .filter((plan) => plan.id !== "receipt")
-    .map(priceLabel)
-    .join(" · ");
   const trialPlan = billing.plans.find((plan) => plan.id === "yearly" && plan.trial);
 
   useEffect(() => {
@@ -145,7 +140,6 @@ export default function Paywall() {
                 <Text style={s.text}>진열장 전체 기록 (무료는 최근 60개)</Text>
               </View>
             </View>
-            {!!prices && <Text style={s.muted}>{prices}</Text>}
             {purchaseCard("monthly")}
             {purchaseCard("yearly")}
             <Text style={s.muted}>

@@ -145,12 +145,22 @@ export default function Showcase() {
                     <View
                       style={{
                         width: "100%",
-                        height: 40 * barRatio(row.burn, totals.best) + 2,
+                        height: 42,
                         borderRadius: space.tiny,
-                        backgroundColor:
-                          row.date === book.date ? color.accent : color.pale,
+                        backgroundColor: color.track,
+                        justifyContent: "flex-end",
+                        overflow: "hidden",
                       }}
-                    />
+                    >
+                      <View
+                        style={{
+                          width: "100%",
+                          height: 42 * barRatio(row.burn, totals.best),
+                          backgroundColor:
+                            row.date === book.date ? color.accent : color.pale,
+                        }}
+                      />
+                    </View>
                     <Text style={s.small}>{row.weekday}</Text>
                   </View>
                 ))}
