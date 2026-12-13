@@ -76,7 +76,9 @@ export default function Paywall() {
       : pending
         ? "승인 대기 중"
         : !purchasable
-          ? "앱에서 구매"
+          ? billing.status === "ready"
+            ? "지금 구매할 수 없어요"
+            : "앱에서 구매"
           : trial
             ? "7일 무료 체험 시작"
             : id === "receipt"
