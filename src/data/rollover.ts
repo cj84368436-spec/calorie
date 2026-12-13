@@ -356,6 +356,36 @@ export function discardItem(book: Book, uid: string): Book {
   };
 }
 
+export type PlateCopy = { foodId: string; qty: number; original: number };
+
+// '지난번 접시'는 오늘보다 앞선 날짜 중 가장 최근에 그날 직접 담은 음식들이다.
+// 이월된 잔량(days > 0)과 버린 음식은 다시 담지 않는다.
+export function previousPlate(
+  days: Book["days"],
+  today: string,
+  usable: (foodId: string) => boolean = () => true,
+): PlateCopy[] {
+  for (const date of Object.keys(days)
+    .filter((key) => key < today)
+    .sort()
+    .reverse()) {
+    const items = days[date].items.filter(
+      (item) =>
+        item.days === 0 &&
+        !item.discarded &&
+        item.qty > 0 &&
+        usable(item.foodId),
+    );
+    if (items.length)
+      return items.map((item) => ({
+        foodId: item.foodId,
+        qty: item.qty,
+        original: item.original,
+      }));
+  }
+  return [];
+}
+
 export function yesterdayKey(now: Date) {
   const yesterday = new Date(now);
   yesterday.setDate(yesterday.getDate() - 1);

@@ -11,14 +11,16 @@ import {
   discardItem,
   correctPlateEntry,
   removeWorkout,
+  previousPlate,
   type Book,
   type DayLog,
   type Settings,
 } from "../data/rollover";
 import { kcalPerMinute } from "../data/calc";
-import type { Workout } from "../data/met";
-import { lastServing, type Food } from "../data/foods";
+import { labels, type Workout } from "../data/met";
+import { foodById, type Food } from "../data/foods";
 import { addServing } from "../data/servings";
+import { UNDO_WINDOW_MS } from "../data/undo";
 import { correctRecentCadence, reconcileYesterday } from "../health/history";
 import type { StepSnapshot } from "../health/types";
 import { readHealth } from "../health";
@@ -31,10 +33,16 @@ import { load, save } from "./storage";
 let book = emptyBook();
 let ready = false;
 let realBeforeDemo: Book | undefined;
-// 실수로 담거나 기록한 항목이 알림으로 전달되기 전에 취소할 시간을 둔다.
-let undoable:
-  | { kind: "food" | "workout"; id: string; before: DayLog }
-  | undefined;
+// 실수로 담거나 뺀 기록을 알림·저장으로 넘기기 전에 취소할 시간을 둔다.
+export type UndoState = {
+  kind: "food" | "workout" | "plate";
+  ids: string[];
+  before: DayLog;
+  action: "add" | "remove";
+  label: string;
+  expiresAt: number;
+};
+let undoable: UndoState | undefined;
 let undoTimer: ReturnType<typeof setTimeout> | undefined;
 
 export function refreshSurfaces() {
@@ -54,6 +62,9 @@ export function refreshSurfaces() {
   });
 }
 const listeners = new Set<() => void>();
+function notify() {
+  listeners.forEach((fn) => fn());
+}
 function commit(next: Book, feedback = true) {
   if (next === book) return;
   if (next.date !== book.date || next.settings.demo !== book.settings.demo) {
@@ -68,7 +79,7 @@ function commit(next: Book, feedback = true) {
     void Haptics.notificationAsync(
       Haptics.NotificationFeedbackType.Success,
     ).catch(() => undefined);
-  listeners.forEach((fn) => fn());
+  notify();
   if (realBeforeDemo) return;
   refreshSurfaces();
   void save(book).catch(() =>
@@ -114,6 +125,8 @@ async function bootstrap() {
 }
 export function eraseRecords() {
   if (realBeforeDemo) return;
+  undoable = undefined;
+  clearTimeout(undoTimer);
   commit(advance(emptyBook(), new Date(), true));
 }
 export function tick() {
@@ -213,6 +226,23 @@ export function setSettings(patch: Partial<Settings>) {
 function newId(at: number) {
   return at + "-" + Math.random().toString(36).slice(2);
 }
+function allowUndo(entry: Omit<UndoState, "expiresAt">) {
+  undoable = { ...entry, expiresAt: Date.now() + UNDO_WINDOW_MS };
+  clearTimeout(undoTimer);
+  undoTimer = setTimeout(() => {
+    undoable = undefined;
+    notify();
+    refreshSurfaces();
+  }, UNDO_WINDOW_MS);
+  notify();
+}
+export function getUndo() {
+  return undoable;
+}
+// 화면은 이 값으로 되돌리기 토스트를 그리고, 만료되면 스스로 사라진다.
+export function useUndo() {
+  return useSyncExternalStore(subscribe, getUndo, getUndo);
+}
 export function addFood(
   food: Food,
   qty: number,
@@ -220,36 +250,59 @@ export function addFood(
 ) {
   tick();
   const at = Date.now();
-  commit(
-    addServing(
-      book,
-      { foodId: food.id, qty, original: food.kcal * qty },
-      newId(at),
-      at,
-      firstPlate,
-    ),
-  );
-}
-
-function allowUndo(kind: "food" | "workout", id: string) {
-  undoable = { kind, id, before: book.days[book.date] };
-  clearTimeout(undoTimer);
-  undoTimer = setTimeout(() => {
-    undoable = undefined;
-    refreshSurfaces();
-  }, 3000);
-}
-
-export function repeatLastFood(expectedUid: string) {
-  tick();
-  const serving = lastServing(book.days);
-  if (serving?.uid !== expectedUid) return;
-  const at = Date.now();
   const id = newId(at);
-  allowUndo("food", id);
-  commit(addServing(book, serving, id, at));
+  const base = book;
+  const next = addServing(
+    book,
+    { foodId: food.id, qty, original: food.kcal * qty },
+    id,
+    at,
+    firstPlate,
+  );
+  // 온보딩의 첫 접시는 화면이 바로 닫히므로 되돌리기를 열지 않는다.
+  if (!firstPlate && next !== base)
+    allowUndo({
+      kind: "food",
+      ids: [id],
+      before: base.days[base.date],
+      action: "add",
+      label: `${food.name} × ${qty} 담았어요`,
+    });
+  commit(next);
   return id;
 }
+
+// 지난번(직전 기록이 있는 날짜) 접시를 통째로 다시 담는다.
+export function repeatPreviousPlate(): { ids: string[]; count: number } | undefined {
+  tick();
+  const plate = previousPlate(
+    book.days,
+    book.days[book.date].date,
+    (foodId) => foodById(foodId).kcal !== null,
+  );
+  if (!plate.length) return undefined;
+  const at = Date.now();
+  const ids = plate.map(() => newId(at));
+  const before = book.days[book.date];
+  let next = book;
+  plate.forEach((item, index) => {
+    next = addServing(next, item, ids[index], at + index);
+  });
+  const first = foodById(plate[0].foodId).name;
+  allowUndo({
+    kind: "plate",
+    ids,
+    before,
+    action: "add",
+    label:
+      plate.length > 1
+        ? `${first} 외 ${plate.length - 1}개 담았어요`
+        : `${first} 담았어요`,
+  });
+  commit(next);
+  return { ids, count: plate.length };
+}
+
 export function setManualSteps(steps: number) {
   if (!Number.isSafeInteger(steps) || steps < 0) return;
   editDay(
@@ -305,45 +358,132 @@ export function workout(type: Workout, min: number) {
     kcal: kcalPerMinute(type, book.settings.weight) * min,
     at,
   };
-  allowUndo("workout", id);
+  allowUndo({
+    kind: "workout",
+    ids: [id],
+    before: day,
+    action: "add",
+    label: `${labels[type]} ${min}분 기록했어요`,
+  });
   editDay((d) => ({ ...d, workouts: [...d.workouts, session] }), {
     lastMinutes: { ...book.lastMinutes, [type]: min },
   });
   return id;
 }
 
-export function undoEntry(id: string) {
-  if (undoable?.id !== id) return;
-  const { before, kind } = undoable;
+// 뺀 음식은 그때의 접시 상태로 되살리고, 그 사이 들어온 걸음·운동은 그대로 둔다.
+function restoreRemoved(before: DayLog, ids: string[]): Book {
+  const day = book.days[book.date];
+  if (!day || day.date !== before.date) return book;
+  const previous = new Map(before.items.map((item) => [item.uid, item]));
+  const restored = new Set<string>();
+  const items = day.items.map((item) => {
+    const old = previous.get(item.uid);
+    if (!old || !ids.includes(item.uid)) return item;
+    restored.add(item.uid);
+    return { ...old };
+  });
+  for (const old of before.items)
+    if (ids.includes(old.uid) && !restored.has(old.uid)) items.push({ ...old });
+  if (!restored.size && items.length === day.items.length) return book;
+  const merged: DayLog = {
+    ...day,
+    items,
+    selected: before.selected ?? day.selected,
+    completionUid: undefined,
+  };
+  const next = updateDay(
+    {
+      ...book,
+      unfinished: book.unfinished.filter((row) => !ids.includes(row.uid)),
+    },
+    merged,
+    Date.now(),
+  );
+  const updated = next.days[next.date];
+  // 되살린 음식 때문에 완료 도장이 다시 찍히지 않게, 빼기 전 상태의 도장을 그대로 둔다.
+  return {
+    ...next,
+    date: book.date,
+    days: {
+      ...next.days,
+      [next.date]: {
+        ...updated,
+        completionUid: day.completionUid ?? before.completionUid,
+      },
+    },
+  };
+}
+
+export function undoEntry() {
+  const entry = undoable;
+  if (!entry) return;
   undoable = undefined;
   clearTimeout(undoTimer);
   const at = Date.now();
-  if (kind === "workout") {
-    commit(removeWorkout(book, before, id, at), false);
+  if (entry.kind === "workout") {
+    commit(removeWorkout(book, entry.before, entry.ids[0], at), false);
+    refreshSurfaces();
+    return;
+  }
+  if (entry.action === "remove") {
+    commit(restoreRemoved(entry.before, entry.ids), false);
+    refreshSurfaces();
     return;
   }
   const day = book.days[book.date];
   // 재담기로 가려진 기존 도장은 복구하고 그 사이 새로 생긴 도장은 유지한다.
   const completionUid =
-    day.completionUid && day.completionUid !== id
+    day.completionUid && !entry.ids.includes(day.completionUid)
       ? day.completionUid
-      : before.completionUid;
-  const base = {
+      : entry.before.completionUid;
+  let next: Book = {
     ...book,
     days: { ...book.days, [day.date]: { ...day, completionUid } },
   };
-  commit(correctPlateEntry(base, id, null, at), false);
+  for (const id of entry.ids) next = correctPlateEntry(next, id, null, at);
+  commit(next, false);
+  refreshSurfaces();
 }
 export function choose(uid: string) {
   editDay((d) => ({ ...d, selected: uid }));
 }
 export function correctFood(uid: string, kcal: number | null) {
   tick();
+  const day = book.days[book.date];
+  const item = day.items.find((entry) => entry.uid === uid);
+  const removed =
+    kcal === null
+      ? correctPlateEntry(book, uid, null, Date.now())
+      : undefined;
+  if (removed && removed !== book && item) {
+    allowUndo({
+      kind: "food",
+      ids: [uid],
+      before: day,
+      action: "remove",
+      label: `${foodById(item.foodId).name} 접시에서 뺐어요`,
+    });
+    commit(removed);
+    return;
+  }
   commit(correctPlateEntry(book, uid, kcal, Date.now()));
 }
 export function discard(uid: string) {
   tick();
-  commit(discardItem(book, uid));
+  const day = book.days[book.date];
+  const item = day.items.find((entry) => entry.uid === uid);
+  const next = discardItem(book, uid);
+  if (next !== book && item) {
+    allowUndo({
+      kind: "food",
+      ids: [uid],
+      before: day,
+      action: "remove",
+      label: `${foodById(item.foodId).name} 접시에서 비웠어요`,
+    });
+  }
+  commit(next);
 }
 export function useDayLog() {
   return useSyncExternalStore(subscribe, () => book);

@@ -96,6 +96,7 @@ export default function Settings() {
     }
   }
 
+  const [weightNotice, setWeightNotice] = useState("");
   const [kg, weight] = useState(String(prefs.weight)),
     [steps, count] = useState(String(day.steps)),
     [cadence, pace] = useState(String(day.cadence || 100));
@@ -203,10 +204,19 @@ export default function Settings() {
             label="체중 적용"
             onPress={() => {
               const v = Number(kg);
-              if (v > 0 && Number.isFinite(v)) setSettings({ weight: v });
-              else Alert.alert("체중을 확인해 주세요");
+              if (Number.isFinite(v) && v >= 30 && v <= 200) {
+                setSettings({ weight: v });
+                setWeightNotice(`체중을 ${v}kg으로 적용했어요`);
+              } else {
+                setWeightNotice("30~200kg 사이의 숫자로 입력해 주세요");
+              }
             }}
           />
+          {weightNotice !== "" && (
+            <Text accessibilityLiveRegion="polite" style={s.small}>
+              {weightNotice}
+            </Text>
+          )}
         </View>
         <View style={s.block}>
           {widgetHelp && <Button label="위젯 추가 방법" onPress={() => setWidgetOpen(true)} />}

@@ -13,6 +13,8 @@ import { usePro } from "../src/store/usePro";
 import { Tag } from "../src/ui/Tag";
 import { fatEstimateNotice } from "../src/legal/notices";
 import { burnDisplay } from "../src/data/burnDisplay";
+import { plateState, plateStateLine } from "../src/data/plateState";
+import { barRatio, weekRows, weekStepsLabel, weekTotals } from "../src/data/weekly";
 import { foodById } from "../src/data/foods";
 import { useDayLog } from "../src/store/useDayLog";
 import { Button, Page } from "../src/ui/Controls";
@@ -56,6 +58,11 @@ export default function Showcase() {
     })),
   ];
   const cardWidth = (width - 2 * space.md - 2 * space.xs) / 3;
+  // 오늘 접시 상태와 최근 7일 기록을 본문과 같은 계산으로 보여 준다.
+  const plate = plateState(book.days[book.date], book.showcase);
+  const week = weekRows(book);
+  const totals = weekTotals(week);
+  const weekBurn = burnDisplay(totals.burn);
   const counts = new Map<string, number>();
   completed.forEach((c) =>
     counts.set(c.foodId, (counts.get(c.foodId) ?? 0) + 1),
@@ -104,6 +111,59 @@ export default function Showcase() {
                   onPress={() => setMonthly(m)}
                 />
               ))}
+            </View>
+            {plate.state !== "empty" && (
+              <View style={{ gap: space.tiny }}>
+                <Text style={s.tag}>
+                  {plate.state === "done" ? "오늘 접시 완료" : "오늘 접시 태우는 중"}
+                  {` · ${plate.percent}%`}
+                </Text>
+                <Text style={s.small}>
+                  {plateStateLine(plate)}
+                  {plate.cardKcal > 0
+                    ? ` · 진열장 ${burnDisplay(plate.cardKcal).kcalLabel}`
+                    : ""}
+                </Text>
+              </View>
+            )}
+            <View style={[s.block, { gap: space.xs }]}>
+              <Text style={s.head}>최근 7일</Text>
+              <View
+                style={{
+                  flexDirection: "row",
+                  alignItems: "flex-end",
+                  gap: space.tiny,
+                  height: 64,
+                }}
+              >
+                {week.map((row) => (
+                  <View
+                    key={row.date}
+                    style={{ flex: 1, alignItems: "center", gap: space.tiny }}
+                    accessibilityLabel={`${row.date} ${row.burn}킬로칼로리`}
+                  >
+                    <View
+                      style={{
+                        width: "100%",
+                        height: 40 * barRatio(row.burn, totals.best) + 2,
+                        borderRadius: space.tiny,
+                        backgroundColor:
+                          row.date === book.date ? color.accent : color.pale,
+                      }}
+                    />
+                    <Text style={s.small}>{row.weekday}</Text>
+                  </View>
+                ))}
+              </View>
+              <Text style={s.muted}>
+                태운 열량 {weekBurn.hasBurn ? weekBurn.kcalLabel : "0 kcal"} ·{" "}
+                {weekStepsLabel(totals.steps)} · 완료 {totals.done}개
+              </Text>
+              <Text style={s.small}>
+                {totals.days > 0
+                  ? `기록한 ${totals.days}일 평균 ${burnDisplay(totals.average).kcalLabel}`
+                  : "걸음이나 음식을 기록하면 여기에 쌓여요."}
+              </Text>
             </View>
             {completed.length > 0 && (
               <Text style={s.head}>

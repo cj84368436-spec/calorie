@@ -1,4 +1,4 @@
-// 구독과 영구 팩의 혜택, 구매, 복원, 구독 관리를 보여준다.
+// 구독과 영구 팩의 혜택, 가격, 구매, 복원, 구독 관리를 보여준다.
 import { useEffect, useState } from "react";
 import {
   ActivityIndicator,
@@ -17,19 +17,23 @@ import {
   restoreBilling,
 } from "../src/billing";
 import {
+  buyable,
   entitlementFor,
+  priceLabel,
+  type Plan,
   type PlanId,
   type PurchaseOutcome,
 } from "../src/billing/model";
 import { usePro } from "../src/store/usePro";
 import { Button, Page } from "../src/ui/Controls";
 import { Mascot } from "../src/ui/Mascot";
+import { Tag } from "../src/ui/Tag";
 import { color, space, styles as s } from "../src/ui/theme";
 
-const product: Record<PlanId, { title: string; period: string }> = {
-  monthly: { title: "월간 구독", period: "/ 월" },
-  yearly: { title: "연간 구독", period: "/ 년" },
-  receipt: { title: "영수증 디자인 팩", period: " · 일회성 구매" },
+const product: Record<PlanId, { title: string }> = {
+  monthly: { title: "월간 구독" },
+  yearly: { title: "연간 구독" },
+  receipt: { title: "영수증 디자인 팩" },
 };
 const outcomes: Record<PurchaseOutcome, string> = {
   completed: "구매 권한이 적용되었어요.",
@@ -48,6 +52,12 @@ export default function Paywall() {
   const receiptOnly = focus === "receipt";
   const [notice, setNotice] = useState("");
   const working = billing.busy || billing.status === "loading";
+  // 스토어를 읽지 못한 환경에서도 가격이 사라지지 않게 목록 가격을 함께 보여 준다.
+  const prices = billing.plans
+    .filter((plan) => plan.id !== "receipt")
+    .map(priceLabel)
+    .join(" · ");
+  const trialPlan = billing.plans.find((plan) => plan.id === "yearly" && plan.trial);
 
   useEffect(() => {
     void initBilling();
@@ -55,21 +65,23 @@ export default function Paywall() {
 
   function purchaseCard(id: PlanId) {
     const item = product[id];
-    const plan = billing.plans.find((candidate) => candidate.id === id);
+    const plan: Plan | undefined = billing.plans.find(
+      (candidate) => candidate.id === id,
+    );
     const owned = billing[entitlementFor(id)];
     const pending = billing.pending.some(
       (pendingId) => entitlementFor(pendingId) === entitlementFor(id),
     );
-    const available =
-      !working && billing.status === "ready" && !!plan && !owned && !pending;
-    const trial =
-      !!plan?.trial && !owned && !pending && billing.status === "ready";
+    const purchasable = buyable(plan) && billing.status === "ready";
+    const available = !working && purchasable && !owned && !pending;
+    // 무료 체험은 결제를 할 수 없는 환경에서도 조건으로 보여 준다.
+    const trial = !!plan?.trial && id === "yearly" && !owned && !pending;
     const label = owned
       ? "이용 중"
       : pending
         ? "승인 대기 중"
-        : !plan
-          ? "현재 이용 불가"
+        : !purchasable
+          ? "앱에서 구매"
           : trial
             ? "7일 무료 체험 시작"
             : id === "receipt"
@@ -78,16 +90,14 @@ export default function Paywall() {
 
     return (
       <View key={id} style={local.plan}>
-        <Text style={s.tag}>{item.title}</Text>
-        {plan && (
-          <Text style={s.muted}>
-            {plan.price}
-            {item.period}
-          </Text>
-        )}
+        <View style={[s.row, { flexWrap: "wrap" }]}>
+          <Text style={s.tag}>{item.title}</Text>
+          {trial && <Tag text="7일 무료체험" />}
+        </View>
+        {plan && <Text style={s.head}>{priceLabel(plan)}</Text>}
         {trial && (
           <Text style={s.muted}>
-            7일 무료 체험이 끝나면 연 {plan.price}에 자동 갱신돼요.
+            무료 체험이 끝나면 {priceLabel(plan!)}에 자동으로 갱신돼요.
           </Text>
         )}
         <Pressable
@@ -133,9 +143,9 @@ export default function Paywall() {
                 </Text>
                 <Text style={s.text}>홈 화면 중형·대형 접시 위젯</Text>
                 <Text style={s.text}>진열장 전체 기록 (무료는 최근 60개)</Text>
-                <Text style={s.muted}>주간·월간 리포트는 준비 중이에요.</Text>
               </View>
             </View>
+            {!!prices && <Text style={s.muted}>{prices}</Text>}
             {purchaseCard("monthly")}
             {purchaseCard("yearly")}
             <Text style={s.muted}>
@@ -162,7 +172,13 @@ export default function Paywall() {
         )}
         {billing.status === "unavailable" && (
           <Text style={s.muted}>
-            현재 이 환경에서 스토어 결제를 사용할 수 없어요.
+            지금은 앱 밖 미리보기라 스토어 결제를 쓸 수 없어요. 앱에서 같은
+            가격으로 구매할 수 있어요.
+          </Text>
+        )}
+        {trialPlan && !receiptOnly && (
+          <Text style={s.small}>
+            무료 체험은 처음 구독하는 분에게 한 번만 열려요.
           </Text>
         )}
         {billing.status === "error" && (

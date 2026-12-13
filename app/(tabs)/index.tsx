@@ -17,7 +17,9 @@ import {
   remainingSteps,
 } from "../../src/data/calc";
 import { burnDisplay } from "../../src/data/burnDisplay";
-import { foodById, lastServing } from "../../src/data/foods";
+import { foodById } from "../../src/data/foods";
+import { previousPlate } from "../../src/data/rollover";
+import { plateHeadline, plateState } from "../../src/data/plateState";
 import { durations, labels, type Workout } from "../../src/data/met";
 import { totalKcal, type DayLog } from "../../src/data/rollover";
 import { completionStreak } from "../../src/data/completionStreak";
@@ -27,9 +29,10 @@ import { flameState } from "../../src/health/cadence";
 import {
   inject,
   setSettings,
-  repeatLastFood,
+  repeatPreviousPlate,
   setManualSteps,
   undoEntry,
+  useUndo,
   workout,
 } from "../../src/store/useDayLog";
 import { usePlate, progress } from "../../src/store/usePlate";
@@ -37,13 +40,12 @@ import { Button, Page, Sheet } from "../../src/ui/Controls";
 import { TodayPlateSheet } from "../../src/ui/TodayPlateSheet";
 import { widgetHelp, WidgetGuide } from "../../src/ui/WidgetGuide";
 import { ManualSteps } from "../../src/ui/ManualSteps";
+import { UndoBar } from "../../src/ui/UndoBar";
 import { Gauge } from "../../src/ui/Gauge";
 import { Tag } from "../../src/ui/Tag";
 import { useStageVisible } from "../../src/ui/useStageVisible";
 import { color, size, space, styles as s } from "../../src/ui/theme";
 import { demoBadge, fatEstimateNotice } from "../../src/legal/notices";
-
-type UndoEntry = { id: string; label: string; expiresAt: number };
 
 export default function Main() {
   const { book, day, items, pending, top } = usePlate();
@@ -66,21 +68,16 @@ export default function Main() {
   );
   const [viewportHeight, setViewportHeight] = useState(0);
   const [summaryHeight, setSummaryHeight] = useState(0);
-  const recent = useMemo(() => lastServing(book.days), [book.days]);
+  const recent = useMemo(
+    () => previousPlate(book.days, day.date),
+    [book.days, day.date],
+  );
   const [stepsOpen, setStepsOpen] = useState(false);
   const [activityOpen, setActivityOpen] = useState(false);
   const [demoOpen, setDemoOpen] = useState(false);
   const [widgetOpen, setWidgetOpen] = useState(false);
-  const [undo, setUndo] = useState<UndoEntry>();
+  const undo = useUndo();
   const widgetOpened = useRef(false);
-  useEffect(() => {
-    if (!undo) return;
-    const timer = setTimeout(
-      () => setUndo(undefined),
-      undo.expiresAt - Date.now(),
-    );
-    return () => clearTimeout(timer);
-  }, [undo]);
   const [list, open] = useState(false),
     [type, select] = useState<Workout>(),
     [now, setNow] = useState(Date.now);
@@ -151,11 +148,10 @@ export default function Main() {
     return () => clearTimeout(delay);
   }, [completion, visible, reduced]);
   const showResult = !!completion && stampShown === completion;
-  const todayCards = useMemo(
-    () => book.showcase.filter((card) => card.date === day.date),
-    [book.showcase, day.date],
-  );
-  const completedToday = todayCards.some((card) => card.at !== null);
+  // 본문과 진열장이 같은 계산을 쓰도록 오늘 접시 상태를 한 번만 구한다.
+  const plate = plateState(day, book.showcase);
+  const completedToday = plate.cards > 0 &&
+    book.showcase.some((card) => card.date === day.date && card.at !== null);
   const widgetEligible =
     !!widgetHelp &&
     visible &&
@@ -249,9 +245,7 @@ export default function Main() {
         ? "다 태웠어요"
         : `${steps.toLocaleString()}보 남음`;
   const burned = burnDisplay(burnedKcal);
-  const completedBurn = burnDisplay(
-    todayCards.reduce((sum, card) => sum + card.kcal, 0),
-  );
+  const completedBurn = burnDisplay(plate.cardKcal);
   const needsHealth =
     !book.settings.demo &&
     !book.settings.hasEnteredSteps &&
@@ -399,7 +393,8 @@ export default function Main() {
             {burned.hasBurn && (
               <View style={{ gap: space.tiny }}>
                 <Text style={[s.head, { color: color.accent }]}>
-                  {pct >= 100 ? "오늘 접시 완료!" : "오늘 접시 태우는 중!"}
+                  {plateHeadline(plate) ??
+                    (pct >= 100 ? "오늘 접시 완료!" : "오늘 접시 태우는 중!")}
                 </Text>
                 <Text style={s.small}>
                   활동량 기준 추정 · {burned.kcalLabel} 태웠어요
@@ -416,46 +411,7 @@ export default function Main() {
             {hint && <Text style={s.muted}>{hint}</Text>}
           </View>
         </ScrollView>
-        {undo && visible && (
-          <View
-            style={[
-              s.spread,
-              {
-                position: "absolute",
-                bottom: space.xs,
-                left: space.md,
-                right: space.md,
-                zIndex: 1,
-                backgroundColor: color.ink,
-                borderRadius: size.radius,
-                paddingHorizontal: space.sm,
-                gap: space.xs,
-              },
-            ]}
-          >
-            <Text
-              numberOfLines={2}
-              accessibilityLiveRegion="polite"
-              style={[s.text, s.white, { flex: 1 }]}
-            >
-              {undo.label}
-            </Text>
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => {
-                if (Date.now() < undo.expiresAt) undoEntry(undo.id);
-                setUndo(undefined);
-              }}
-              style={{
-                minHeight: size.tap,
-                justifyContent: "center",
-                paddingHorizontal: space.sm,
-              }}
-            >
-              <Text style={[s.buttonText, s.white]}>되돌리기</Text>
-            </Pressable>
-          </View>
-        )}
+        {visible && <UndoBar floating />}
       </View>
       <View style={[s.body, { paddingVertical: space.xs }]}>
         {showResult && (
@@ -473,7 +429,7 @@ export default function Main() {
                 },
               ]}
             >
-              오늘 {todayCards.length}번째 태우기
+              오늘 {plate.cards}번째 태우기
               {completedBurn.hasBurn ? ` · 총 ${completedBurn.kcalLabel}` : ""}
             </Text>
             <View style={{ flexShrink: 0 }}>
@@ -488,19 +444,11 @@ export default function Main() {
             label="＋ 음식 담기"
             onPress={() => router.push("/add")}
           />
-          {recent && (
+          {recent.length > 0 && (
             <Button
               wide
               label="지난번과 같게 담기"
-              onPress={() => {
-                const id = repeatLastFood(recent.uid);
-                if (id)
-                  setUndo({
-                    id,
-                    label: `${foodById(recent.foodId).name} × ${recent.qty} 담았어요`,
-                    expiresAt: Date.now() + 3000,
-                  });
-              }}
+              onPress={() => repeatPreviousPlate()}
             />
           )}
         </View>
@@ -601,16 +549,9 @@ export default function Main() {
                 label={min + "분"}
                 primary={book.lastMinutes[type] === min}
                 onPress={() => {
-                  const id = workout(type, min);
+                  workout(type, min);
                   setActivityOpen(false);
                   select(undefined);
-                  if (id) {
-                    setUndo({
-                      id,
-                      label: `${labels[type]} ${min}분 기록했어요`,
-                      expiresAt: Date.now() + 3000,
-                    });
-                  }
                 }}
               />
             ))}

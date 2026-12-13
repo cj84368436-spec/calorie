@@ -1,10 +1,9 @@
 // 배달 메뉴를 접시에 올려 미리 본 뒤 사용자가 고른 활동 기록으로 첫 접시를 시작한다.
 import { useRef, useState } from "react";
-import { ScrollView, Text, View, useWindowDimensions } from "react-native";
+import { ScrollView, Text, TextInput, View, useWindowDimensions } from "react-native";
 import { router } from "expo-router";
 import { starterFoods, type Food } from "../src/data/foods";
-import { addFood, setSettings, useDayLog } from "../src/store/useDayLog";
-import { BurnStage } from "../src/burn/BurnStage";
+import { addFood, setSettings, useDayLog } from "../src/store/useDayLog";import { BurnStage } from "../src/burn/BurnStage";
 import { FoodGrid } from "../src/ui/FoodGrid";
 import { Button, Page } from "../src/ui/Controls";
 import { Mascot } from "../src/ui/Mascot";
@@ -15,10 +14,11 @@ import { activityKcal } from "../src/health/activity";
 import type { HealthStatus } from "../src/health";
 import { safetyNotice } from "../src/legal/notices";
 import { useStageVisible } from "../src/ui/useStageVisible";
-import { space, styles as s } from "../src/ui/theme";
+import { color, space, styles as s } from "../src/ui/theme";
 
 export default function Onboarding() {
   const [food, setFood] = useState<Food>();
+  const [weightDraft, setWeightDraft] = useState("");
   const [phase, setPhase] = useState<"example" | "requesting" | "activity">(
     "example",
   );
@@ -43,6 +43,15 @@ export default function Onboarding() {
   );
 
   const offerManualSteps = !status || !connection.connected || steps === 0;
+  // 체중은 소각 칼로리 환산 기준이라 직접 입력하게 두고, 비우면 지금 값(기본 65kg)을 쓴다.
+  const weightText = weightDraft.trim();
+  const weight = weightText === "" ? book.settings.weight : Number(weightText);
+  const weightValid =
+    Number.isFinite(weight) && weight >= 30 && weight <= 200;
+  function saveWeight() {
+    if (!weightValid || weight === book.settings.weight) return;
+    setSettings({ weight });
+  }
 
   async function requestConnection() {
     if (requesting.current) return;
@@ -59,6 +68,7 @@ export default function Onboarding() {
   }
 
   function finish(manualSteps?: number) {
+    saveWeight();
     if (food) addFood(food, 1, { manualSteps });
     else setSettings({ onboarded: true });
     router.replace("/");
@@ -148,6 +158,38 @@ export default function Onboarding() {
             <Text accessibilityLiveRegion="polite" style={s.text}>
               건강 기록을 확인하고 있어요.
             </Text>
+          )}
+          {phase !== "requesting" && (
+            <View style={s.block}>
+              <Text style={s.buttonText}>내 체중</Text>
+              <View style={s.row}>
+                <Button
+                  label="체중 −1"
+                  onPress={() =>
+                    setWeightDraft(String(Math.max(30, Math.round(weight) - 1)))
+                  }
+                />
+                <TextInput
+                  accessibilityLabel="체중 kg"
+                  keyboardType="decimal-pad"
+                  value={weightDraft}
+                  placeholder={String(book.settings.weight)}
+                  onChangeText={setWeightDraft}
+                  style={[s.input, { flex: 1, minWidth: 0, textAlign: "center" }]}
+                />
+                <Button
+                  label="체중 +1"
+                  onPress={() =>
+                    setWeightDraft(String(Math.min(200, Math.round(weight) + 1)))
+                  }
+                />
+              </View>
+              <Text style={weightValid ? s.small : [s.small, { color: color.accent }]}>
+                {weightValid
+                  ? `소각 칼로리를 ${weight}kg 기준으로 계산해요. 나중에 설정에서도 바꿀 수 있어요.`
+                  : "30~200kg 사이로 입력해 주세요."}
+              </Text>
+            </View>
           )}
           {offerManualSteps && (
             <ManualSteps

@@ -3,9 +3,11 @@ import { Keyboard, Pressable, Text, TextInput, View } from "react-native";
 import { Trash2 } from "lucide-react-native";
 import { foodById } from "../data/foods";
 import { maxPlateKcal } from "../data/rollover";
+import { kcalWarning, kcalWarningText } from "../data/plateKcal";
 import { choose, correctFood, discard } from "../store/useDayLog";
 import { progress, usePlate } from "../store/usePlate";
 import { Button, Sheet } from "./Controls";
+import { UndoBar } from "./UndoBar";
 import { color, size, space, styles as s } from "./theme";
 
 export function TodayPlateSheet({
@@ -19,6 +21,7 @@ export function TodayPlateSheet({
   const [editingUid, edit] = useState<string>();
   const [draft, setDraft] = useState("");
   const [error, setError] = useState(false);
+  const [confirm, setConfirm] = useState("");
   const editing = items.find(
     (item) => item.uid === editingUid && item.days === 0,
   );
@@ -28,6 +31,24 @@ export function TodayPlateSheet({
     correctFood(editing.uid, kcal);
     Keyboard.dismiss();
     edit(undefined);
+    setConfirm("");
+  }
+
+  function save() {
+    if (!editing) return;
+    const text = draft.trim();
+    const kcal = Number(text);
+    if (!/^\d+(\.\d+)?$/.test(text) || !(kcal > 0 && kcal <= maxPlateKcal)) {
+      setError(true);
+      return;
+    }
+    const warning = kcalWarning(kcal, editing.kcal);
+    if (warning && confirm !== text) {
+      // 570을 57로 지운 것 같은 입력은 한 번 더 물어보고, 같은 값을 다시 누르면 저장한다.
+      setConfirm(text);
+      return;
+    }
+    finish(kcal);
   }
 
   return (
@@ -54,6 +75,7 @@ export function TodayPlateSheet({
             onChangeText={(value) => {
               setDraft(value);
               setError(false);
+              setConfirm("");
             }}
             style={s.input}
           />
@@ -63,21 +85,19 @@ export function TodayPlateSheet({
               입력해 주세요.
             </Text>
           )}
+          {!error && confirm !== "" && (
+            <Text accessibilityRole="alert" style={[s.text, { color: color.accent }]}>
+              {kcalWarningText(
+                kcalWarning(Number(confirm), editing.kcal) ?? "low",
+                Number(confirm),
+                editing.kcal,
+              )}
+            </Text>
+          )}
           <Button
             primary
-            label="칼로리 저장"
-            onPress={() => {
-              const text = draft.trim();
-              const kcal = Number(text);
-              if (
-                !/^\d+(\.\d+)?$/.test(text) ||
-                !(kcal > 0 && kcal <= maxPlateKcal)
-              ) {
-                setError(true);
-                return;
-              }
-              finish(kcal);
-            }}
+            label={confirm !== "" ? "그래도 저장" : "칼로리 저장"}
+            onPress={save}
           />
           <Button label="오늘 접시에서 빼기" onPress={() => finish(null)} />
           <Button
@@ -85,11 +105,13 @@ export function TodayPlateSheet({
             onPress={() => {
               Keyboard.dismiss();
               edit(undefined);
+              setConfirm("");
             }}
           />
         </>
       ) : (
         <>
+          <UndoBar />
           {items.length === 0 && (
             <Text style={s.muted}>아직 담은 음식이 없어요.</Text>
           )}
@@ -121,6 +143,7 @@ export function TodayPlateSheet({
                         edit(item.uid);
                         setDraft(String(item.kcal));
                         setError(false);
+                        setConfirm("");
                       }}
                     >
                       <Text style={s.buttonText}>{title}</Text>

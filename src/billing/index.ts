@@ -17,6 +17,7 @@ import {
   packageIds,
   purchaseError,
   readAccess,
+  withListPrices,
   type Access,
   type Plan,
   type PlanId,
@@ -35,9 +36,9 @@ type BillingSnapshot = Access & {
 
 type StorePlan = Plan & { pkg: PurchasesPackage; option?: SubscriptionOption };
 const mockPlans: Plan[] = [
-  { id: "monthly", price: "₩4,900", trial: false },
-  { id: "yearly", price: "₩19,900", trial: true },
-  { id: "receipt", price: "₩1,900", trial: false },
+  { id: "monthly", price: "₩4,900", trial: false, source: "mock" },
+  { id: "yearly", price: "₩19,900", trial: true, source: "mock" },
+  { id: "receipt", price: "₩1,900", trial: false, source: "mock" },
 ];
 
 let snapshot: BillingSnapshot = {
@@ -129,7 +130,7 @@ async function loadPlans(): Promise<StorePlan[]> {
         product.productCategory === PRODUCT_CATEGORY.NON_SUBSCRIPTION &&
         product.productType !== PRODUCT_TYPE.CONSUMABLE;
       return isOneTime && product.priceString
-        ? [{ id, pkg, price: product.priceString, trial: false }]
+        ? [{ id, pkg, price: product.priceString, trial: false, source: "store" }]
         : [];
     }
 
@@ -185,7 +186,7 @@ async function loadPlans(): Promise<StorePlan[]> {
       const option = trial ?? base;
       const price = option?.fullPricePhase?.price.formatted;
       return price && option
-        ? [{ id, pkg, option, price, trial: !!trial }]
+        ? [{ id, pkg, option, price, trial: !!trial, source: "store" }]
         : [];
     }
 
@@ -204,6 +205,7 @@ async function loadPlans(): Promise<StorePlan[]> {
             pkg,
             price: product.priceString,
             trial: id === "yearly" && annualOffer?.trial === true,
+            source: "store",
           },
         ]
       : [];
@@ -215,7 +217,8 @@ function publishCatalog(status: BillingSnapshot["status"]) {
   if (snapshot.mode === "store") {
     publish({
       status,
-      plans: storePlans.map(({ id, price, trial }) => ({ id, price, trial })),
+      // 스토어 상품이 비어 있어도 목록 가격으로 세 상품을 보여 준다.
+      plans: withListPrices(storePlans.map(({ id, price, trial }) => ({ id, price, trial, source: "store" as const }))),
     });
   }
 }
@@ -296,7 +299,9 @@ export async function setBillingMock(enabled: boolean) {
     status: lastStoreStatus,
     ...emptyAccess,
     proExpiresAt: null,
-    plans: storePlans.map(({ id, price, trial }) => ({ id, price, trial })),
+    plans: withListPrices(
+      storePlans.map(({ id, price, trial }) => ({ id, price, trial, source: "store" as const })),
+    ),
     pending: storePending,
   });
   if (storeInfo) applyCustomerInfo(storeInfo);
@@ -319,7 +324,8 @@ export async function purchasePlan(id: PlanId): Promise<PurchaseOutcome> {
     return "completed";
   }
   const plan = storePlans.find((candidate) => candidate.id === id);
-  if (!configured || !plan || snapshot.status !== "ready") return "failed";
+  if (!configured || !plan || plan.source === "list" || snapshot.status !== "ready")
+    return "failed";
   publish({ busy: true });
   try {
     const result = plan.option

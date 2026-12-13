@@ -214,26 +214,54 @@ test("건강 앱 연결 뒤 실제 걸음이 첫 접시에 적용된다", async 
   assert.equal(saved.showcase.length, 1);
 });
 
-test("홈에서 정정한 최근 분량을 한 번에 재담고 그 항목만 되돌린다", async (t) => {
+test("전날 접시가 없으면 '지난번과 같게 담기'를 감춘다", async (t) => {
   store.setSettings({ onboarded: true });
   const flow = await screen(t, Home);
   assert.equal(
     flow.ui.root.findAllByProps({ label: "지난번과 같게 담기" }).length,
     0,
   );
+});
+
+test("담은 음식·뺀 음식·운동은 5초 되돌리기로 되살리고 걸음 기록은 그대로 둔다", async (t) => {
+  store.setSettings({ onboarded: true });
+  const flow = await screen(t, Home);
   await flow.press("걸음 입력");
   await flow.enter("5000");
   await flow.press("걸음 수 저장");
+  const undo = () =>
+    flow.ui.root.findByProps({ children: "되돌리기" }).parent!.props.onPress();
+  // 담기 직후 되돌리면 접시가 비고 진열장도 비워진다.
+  await act(() => store.addFood(starterFoods[0], 2));
+  assert.equal(day().items.length, 1);
+  assert.ok(store.getUndo());
+  await act(undo);
+  assert.deepEqual(day().items, []);
+  assert.equal(saved.showcase.length, 0);
+  assert.equal(day().manualSteps, 5000);
+
   await act(() => store.addFood(starterFoods[0], 2));
   const original = day().items[0].uid;
   await act(() => store.correctFood(original, 35));
-  await flow.press("지난번과 같게 담기");
-  const copy = day().items[1];
-  assert.notEqual(copy.uid, original);
-  assert.equal(copy.foodId, starterFoods[0].id);
-  assert.equal(copy.qty, 2);
-  assert.equal(copy.original, 35);
-  assert.equal(saved.showcase.length, 2);
+  assert.equal(day().items.length, 1);
+  assert.equal(day().items[0].original, 35);
+  assert.equal(saved.showcase.length, 1);
+
+  // 접시에서 빼도 5초 동안은 되살릴 수 있다.
+  await act(() => store.correctFood(original, null));
+  assert.deepEqual(day().items, []);
+  const removed = store.getUndo();
+  assert.ok(removed && removed.action === "remove");
+  const left = removed!.expiresAt - Date.now();
+  assert.ok(left >= 4900 && left <= 5000, `되돌리기 창 ${left}ms`);
+  await act(undo);
+  assert.deepEqual(
+    day().items.map((item) => [item.uid, item.original]),
+    [[original, 35]],
+  );
+  assert.equal(day().manualSteps, 5000);
+  assert.deepEqual(saved.showcase.map((c) => c.id), [original]);
+
   await flow.press("걸음 입력");
   assert.equal(
     flow.ui.root.findByProps({ accessibilityLabel: "오늘 걸음 수" }).props
@@ -242,19 +270,12 @@ test("홈에서 정정한 최근 분량을 한 번에 재담고 그 항목만 �
   );
   await flow.enter("5100");
   await flow.press("걸음 수 저장");
-  const undo = () =>
-    flow.ui.root.findByProps({ children: "되돌리기" }).parent!.props.onPress();
-  await act(undo);
+  assert.equal(day().manualSteps, 5100);
   assert.deepEqual(
     day().items.map((i) => i.uid),
     [original],
   );
-  assert.equal(day().manualSteps, 5100);
   assert.deepEqual(saved.completedUids[saved.date], [original]);
-  assert.deepEqual(
-    saved.showcase.map((c) => c.id),
-    [original],
-  );
   assert.equal(day().completionUid, original);
   assert.deepEqual(saved.unfinished, []);
 

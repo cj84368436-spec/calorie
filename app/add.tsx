@@ -12,6 +12,7 @@ import {
   type Food,
 } from "../src/data/foods";
 import { addFood, setSettings, useDayLog } from "../src/store/useDayLog";
+import { kcalWarning, kcalWarningText } from "../src/data/plateKcal";
 import { Button, Page, Sheet } from "../src/ui/Controls";
 import { TodayPlateSheet } from "../src/ui/TodayPlateSheet";
 import { FoodGrid } from "../src/ui/FoodGrid";
@@ -43,6 +44,7 @@ export default function Add() {
   const [customName, setCustomName] = useState("");
   const [customKcal, setCustomKcal] = useState("");
   const [customError, setCustomError] = useState("");
+  const [customConfirm, setCustomConfirm] = useState("");
 
   const favorites = book.settings.favoriteFoodIds ?? [];
   const customIds = book.settings.customFoodIds ?? [];
@@ -96,6 +98,11 @@ export default function Add() {
       : undefined;
     if (!item) {
       setCustomError("칼로리는 1~9,999 사이의 숫자로 입력해 주세요.");
+      return;
+    }
+    if (kcalWarning(item.kcal) && customConfirm !== text) {
+      // 57처럼 아주 작은 값이나 너무 큰 값은 한 번 더 확인하게 한다.
+      setCustomConfirm(text);
       return;
     }
     if (!customIds.includes(item.id))
@@ -185,6 +192,7 @@ export default function Add() {
             setCustomName("");
             setCustomKcal("");
             setCustomError("");
+            setCustomConfirm("");
             setCustomOpen(true);
           }}
         />
@@ -257,6 +265,7 @@ export default function Add() {
           onChangeText={(value) => {
             setCustomKcal(value);
             setCustomError("");
+            setCustomConfirm("");
           }}
           inputMode="numeric"
           style={s.input}
@@ -266,7 +275,19 @@ export default function Add() {
             {customError}
           </Text>
         )}
-        <Button primary label="저장하고 담기" onPress={saveCustom} />
+        {!!customConfirm && (
+          <Text accessibilityRole="alert" style={{ color: color.accent }}>
+            {kcalWarningText(
+              kcalWarning(Number(customConfirm)) ?? "low",
+              Number(customConfirm),
+            )}
+          </Text>
+        )}
+        <Button
+          primary
+          label={customConfirm ? "그래도 담기" : "저장하고 담기"}
+          onPress={saveCustom}
+        />
       </Sheet>
     </Page>
   );
