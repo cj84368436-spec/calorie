@@ -22,7 +22,9 @@ dependencies {
 GRADLE
 # Expo's generated release variant embeds JS and uses the disposable debug key.
 grep -q 'signingConfig signingConfigs.debug' android/app/build.gradle
-(cd android && ./gradlew --no-daemon --max-workers=2 -PreactNativeArchitectures=x86_64,arm64-v8a :app:assembleRelease :app:assembleReleaseAndroidTest)
+# Expo 58 R8 strips classes used only by AndroidJUnitRunner (androidx.tracing.Trace).
+# Disable shrinking for this instrumentation build only, outside production/EAS.
+(cd android && ./gradlew --no-daemon --max-workers=3 -Pandroid.enableMinifyInReleaseBuilds=false -PreactNativeArchitectures=x86_64,arm64-v8a :app:assembleRelease :app:assembleReleaseAndroidTest)
 mkdir -p apks
 cp android/app/build/outputs/apk/release/app-release.apk apks/app.apk
 cp android/app/build/outputs/apk/androidTest/release/app-release-androidTest.apk apks/test.apk
