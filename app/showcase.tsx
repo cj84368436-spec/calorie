@@ -167,7 +167,7 @@ export default function Showcase() {
               </View>
               <Text style={s.muted}>
                 태운 열량 {weekBurn.hasBurn ? weekBurn.kcalLabel : "0 kcal"} ·{" "}
-                {weekStepsLabel(totals.steps)} · 완료 {totals.done}개
+                {week.some(r=>book.days[r.date]?.healthArchived) ? "남은 걸음 기록 "+weekStepsLabel(totals.steps) : weekStepsLabel(totals.steps)} · 완료 {totals.done}개
               </Text>
               <Text style={s.small}>
                 {totals.days > 0

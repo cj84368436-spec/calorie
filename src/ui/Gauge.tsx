@@ -19,7 +19,7 @@ export function Gauge({
   const p = useSharedValue(0);
   useEffect(() => {
     p.value = withTiming(percent, {
-      duration,
+      duration: duration === 0 ? 0 : duration + 220,
       easing: Easing.out(Easing.cubic),
     });
     return () => cancelAnimation(p);
@@ -42,7 +42,9 @@ export function Gauge({
         style={[
           {
             height: size.gauge,
-            backgroundColor: color.accent,
+            backgroundColor: percent >= 100 ? color.success : "#F45B25",
+            borderBottomWidth: 3,
+            borderBottomColor: "#00000018",
             borderRadius: size.gauge,
           },
           style,

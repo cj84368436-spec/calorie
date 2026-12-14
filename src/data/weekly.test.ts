@@ -96,3 +96,23 @@ test("막대 비율은 가장 큰 날을 1로 두고 0인 날은 그리지 않�
   assert.equal(barRatio(20, 500), 0.12);
   assert.equal(barRatio(500, 0), 0);
 });
+
+import { activityStory, foodEquivalent } from "./weekly";
+
+test("장기 기록에서 걸음 누락을 구분하고 활동은 접시 열량으로 제한하지 않는다", () => {
+  const b = book();
+  b.days["2026-12-11"].healthArchived = true;
+  const report = activityStory(b,30);
+  assert.equal(report.partialSteps,true);
+  assert.equal(report.rows.length,30);
+  assert.equal(report.rows.find(r=>r.date==="2026-12-11")?.burn,445);
+  assert.equal(foodEquivalent(560,280),2);
+  assert.equal(foodEquivalent(0,280),0);
+});
+
+test("뺀 음식에 배분된 소모량은 활동 합계에서 한 번만 복구한다",()=>{
+  const b=emptyBook(today);
+  b.days[today].items=[{...item("removed",100),discarded:true,burned:60}];
+  b.days[today].burnKcal=40;
+  assert.equal(activityStory(b,7).burn,100);
+});

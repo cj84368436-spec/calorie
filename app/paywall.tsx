@@ -86,7 +86,7 @@ export default function Paywall() {
               : "구독하기";
 
     return (
-      <View key={id} style={local.plan}>
+      <View key={id} style={[local.plan, id === "yearly" && local.annual]}>
         <View style={[s.row, { flexWrap: "wrap" }]}>
           <Text style={s.tag}>{item.title}</Text>
           {trial && <Tag text="7일 무료체험" />}
@@ -108,11 +108,11 @@ export default function Paywall() {
           }}
           style={({ pressed }) => [
             s.button,
-            available && s.primary,
+            available && (id === "yearly" || receiptOnly) && s.primary,
             pressed && local.pressed,
           ]}
         >
-          <Text style={[s.buttonText, available && s.white]}>{label}</Text>
+          <Text style={[s.buttonText, available && (id === "yearly" || receiptOnly) && s.white]}>{label}</Text>
         </Pressable>
       </View>
     );
@@ -133,7 +133,7 @@ export default function Paywall() {
         {!receiptOnly && (
           <View style={s.block}>
             <View style={[s.row, { gap: space.sm }]}>
-              <Mascot name="burger" size={60} />
+              <Mascot name="burger" size={80} />
               <View style={{ flex: 1, gap: space.tiny }}>
                 <Text accessibilityRole="header" style={s.head}>
                   Pro 구독
@@ -142,8 +142,8 @@ export default function Paywall() {
                 <Text style={s.text}>진열장 전체 기록 (무료는 최근 60개)</Text>
               </View>
             </View>
-            {purchaseCard("monthly")}
             {purchaseCard("yearly")}
+            {purchaseCard("monthly")}
             <Text style={s.muted}>
               구독은 취소하기 전까지 자동으로 갱신돼요. 스토어 계정에서 언제든
               관리할 수 있어요.
@@ -155,8 +155,7 @@ export default function Paywall() {
             추가 영수증 디자인
           </Text>
           <Text style={s.text}>
-            기본 종이 디자인은 횟수 제한 없이 무료로 저장하고 공유할 수 있어요.
-            디자인 팩을 한 번 구매하면 강불 테마로도 저장하고 공유할 수 있어요.
+            종이 영수증은 무료예요. 강불 디자인은 한 번 사면 계속 쓸 수 있어요.
           </Text>
           {purchaseCard("receipt")}
         </View>
@@ -251,6 +250,7 @@ export default function Paywall() {
 
 const local = StyleSheet.create({
   content: { paddingVertical: space.md, paddingBottom: space.xl },
+  annual: { backgroundColor: color.paper, borderRadius: 20, padding: 16, borderWidth: 2, borderColor: color.accent, borderTopWidth: 2, borderTopColor: color.accent },
   plan: {
     paddingTop: space.sm,
     borderTopWidth: 1,

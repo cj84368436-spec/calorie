@@ -39,7 +39,7 @@ export function ManualSteps({
       </Text>
       <Text style={s.muted}>
         {onConnect
-          ? "건강 앱을 연결하거나 오늘의 누적 걸음을 입력해 주세요."
+          ? "오늘 걸은 만큼 입력하거나 앱을 연결하세요."
           : "오늘 걸은 전체 걸음 수를 입력해 주세요."}
         {saved !== undefined &&
           ` 현재 ${saved.toLocaleString("ko-KR")}보를 저장했어요.`}
@@ -55,7 +55,7 @@ export function ManualSteps({
             setError(false);
           }}
           placeholder={onConnect ? "걸음 직접 입력" : "0"}
-          style={[s.input, onConnect && { flex: 1, minWidth: 0 }]}
+          style={[s.input, { fontSize: 18, fontWeight: "700", textAlign: "center" }, onConnect && { flex: 1, minWidth: 0 }]}
         />
       </View>
       {error && (

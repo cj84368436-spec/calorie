@@ -123,7 +123,7 @@ export default function Settings() {
         {!prefs.demo && (
           <>
             <View style={s.block}>
-              <Text style={s.head}>건강 데이터</Text>
+              <Text style={[s.head, { color: color.accent }]}>건강 데이터</Text>
               <Text style={s.muted}>
                 {requestError
                   ? "건강 기록에 연결하지 못했어요."

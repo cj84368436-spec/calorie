@@ -1,4 +1,5 @@
 // 배달 메뉴를 접시에 올려 미리 본 뒤 사용자가 고른 활동 기록으로 첫 접시를 시작한다.
+import { Flame } from "lucide-react-native";
 import { useRef, useState } from "react";
 import { ScrollView, Text, TextInput, View, useWindowDimensions } from "react-native";
 import { router } from "expo-router";
@@ -77,7 +78,7 @@ export default function Onboarding() {
   return (
     <Page>
       <View style={s.bar}>
-        <Text style={s.head}>칼로리</Text>
+        <View style={s.row}><Flame color={color.accent} size={24} /><Text style={s.head}>칼로리</Text></View>
         {!food ? (
           <Button label="나중에 하기" onPress={() => finish()} />
         ) : (
@@ -95,14 +96,14 @@ export default function Onboarding() {
       </View>
       {!food ? (
         <>
-          <View style={[s.body, s.row, { paddingVertical: space.lg }]}>
+          <View style={[s.body, s.row, { marginHorizontal: 16, paddingVertical: 16, marginBottom: 8, backgroundColor: "#FFE4AC", borderRadius: 24 }]}>
             <View style={{ flex: 1, gap: space.tiny }}>
-              <Text style={s.title}>첫 접시에 뭘 담을까요?</Text>
+              <Text style={s.title}>한 걸음씩,{"\n"}접시를 비워요</Text>
               <Text style={s.muted}>
-                오늘의 배달 메뉴를 골라 봐요. 접시 위에서 어떻게 변할까요?
+                걸어서 태울 음식을 골라요.
               </Text>
             </View>
-            <Mascot name="burger" size={84} />
+            <Mascot name="pizza" size={104} />
           </View>
           <FoodGrid data={starterFoods} pick={setFood} />
           <View style={[s.body, { paddingBottom: space.lg }]}>
@@ -113,7 +114,7 @@ export default function Onboarding() {
         <ScrollView
           automaticallyAdjustKeyboardInsets
           keyboardShouldPersistTaps="handled"
-          contentContainerStyle={[s.body, { paddingVertical: space.lg }]}
+          contentContainerStyle={[s.body, { paddingVertical: space.sm }]}
         >
           <Text style={s.title}>
             {example ? "첫 접시 미리보기" : "오늘의 첫 접시"}
@@ -129,7 +130,7 @@ export default function Onboarding() {
               state={progress >= 1 ? "done" : progress > 0 ? "slow" : "idle"}
               reduced={reduced}
               width={width - 2 * space.md}
-              height={Math.min(height * 0.34, 260)}
+              height={Math.min(height * 0.22, 176)}
               label={food.name + (example ? " 예시 접시" : " 오늘의 접시")}
             />
           )}
@@ -142,8 +143,7 @@ export default function Onboarding() {
             <>
               <Text style={s.tag}>{food.name} · 예시 진행률 40%</Text>
               <Text style={s.muted}>
-                활동량에 따라 접시가 이렇게 변해요. 이 예시는 기록에 저장되지
-                않아요.
+                걸을수록 음식이 줄어요. 예시는 저장되지 않아요.
               </Text>
             </>
           ) : (
@@ -161,7 +161,7 @@ export default function Onboarding() {
           )}
           {phase !== "requesting" && (
             <View style={s.block}>
-              <Text style={s.buttonText}>내 체중</Text>
+              <Text style={s.buttonText}>내 체중 (kg)</Text>
               <View style={s.row}>
                 <Button
                   label="체중 −1"
@@ -186,7 +186,7 @@ export default function Onboarding() {
               </View>
               <Text style={weightValid ? s.small : [s.small, { color: color.accent }]}>
                 {weightValid
-                  ? `소각 칼로리를 ${weight}kg 기준으로 계산해요. 나중에 설정에서도 바꿀 수 있어요.`
+                  ? `${weight}kg 기준으로 계산해요. 설정에서 바꿀 수 있어요.`
                   : "30~200kg 사이로 입력해 주세요."}
               </Text>
             </View>

@@ -19,25 +19,29 @@ export function Button({
   label,
   onPress,
   primary,
+  selected,
   wide,
   onLongPress,
 }: {
   label: string;
   onPress: () => void;
   primary?: boolean;
+  selected?: boolean;
   wide?: boolean;
   onLongPress?: () => void;
 }) {
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityState={selected === undefined ? undefined : { selected }}
       onPress={onPress}
       onLongPress={onLongPress}
       style={({ pressed }) => [
         s.button,
         primary && s.primary,
+        selected && { borderColor: color.accent, borderWidth: 2 },
         wide && { flex: 1, minWidth: 0, paddingHorizontal: space.xs },
-        pressed && { opacity: 0.75 },
+        pressed && { opacity: 0.86, transform: [{ scale: 0.97 }] },
       ]}
     >
       <Text
@@ -101,6 +105,7 @@ export function Sheet({
             padding: space.md,
           }}
         >
+          <View style={{ alignSelf: "center", width: 40, height: 4, borderRadius: 2, backgroundColor: color.rim, marginBottom: 8 }} />
           <View style={s.spread}>
             <Text style={s.head}>{title}</Text>
             <Pressable accessibilityLabel="닫기" style={s.icon} onPress={close}>

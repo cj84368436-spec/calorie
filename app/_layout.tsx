@@ -4,7 +4,7 @@ import { ActivityIndicator, AppState, Text, View } from "react-native";
 import { Stack, type ErrorBoundaryProps } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { restore, pollSteps, refreshSurfaces } from "../src/store/useDayLog";
-import { flushSave } from "../src/store/storage";
+import { DamagedBook, flushSave } from "../src/store/storage";
 import { refreshBilling } from "../src/billing";
 import { Button } from "../src/ui/Controls";
 import { color, space, styles as s } from "../src/ui/theme";
@@ -42,12 +42,12 @@ export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
 
 export default function Layout() {
   const [ready, setReady] = useState(false),
-    [failed, fail] = useState(false),
+    [failed, fail] = useState<Error>(),
     [attempt, retry] = useState(0);
   useEffect(() => {
     restore()
       .then(() => setReady(true))
-      .catch(() => fail(true));
+      .catch((error) => fail(error instanceof Error ? error : new Error()));
   }, [attempt]);
   useEffect(() => {
     if (!ready) return;
@@ -92,11 +92,19 @@ export default function Layout() {
       >
         {failed ? (
           <>
-            <Text style={s.text}>오늘 기록을 열지 못했어요.</Text>
+            <Text style={s.text}>{failed instanceof DamagedBook ? failed.message : "기록을 열 수 없어요. 저장 공간을 확인해 주세요."}</Text>
+            {failed instanceof DamagedBook && (
+              <Button label="백업을 남기고 새로 시작" onPress={() => {
+                void failed.startFresh().then(() => {
+                  fail(undefined);
+                  retry(attempt + 1);
+                }).catch(fail);
+              }} />
+            )}
             <Button
               label="다시 열기"
               onPress={() => {
-                fail(false);
+                fail(undefined);
                 retry(attempt + 1);
               }}
             />

@@ -25,7 +25,8 @@ function render(name: string, snapshot: Snapshot | null) {
       (snapshot.proExpiresAt != null && snapshot.proExpiresAt <= Date.now()));
   const food = snapshot?.foods[0];
   const done = snapshot?.burnedPercent === 100;
-  const thumb = name === "PlateLarge" ? 76 : 30;
+  const fullSize = name === "PlateLarge" ? 76 : 30;
+  const thumb = Math.round(fullSize * (1 - (snapshot?.burnedPercent ?? 0) * 0.005));
   // 런처가 자정 갱신을 지연해도 이전 접시를 오늘 기록으로 오인하지 않도록 일자를 고정한다.
   const title =
     snapshot && snapshot.date !== dateKey()
@@ -65,11 +66,13 @@ function render(name: string, snapshot: Snapshot | null) {
       />
       {!locked && food && !done && (
         <FlexWidget style={{ flexDirection: "row", alignItems: "center" }}>
+          <FlexWidget style={{width:fullSize,height:fullSize,alignItems:"center",justifyContent:"center"}}>
           <ImageWidget
             image={foodById(food.id).icon}
             imageWidth={thumb}
             imageHeight={thumb}
           />
+          </FlexWidget>
           <TextWidget
             text={food.name}
             maxLines={1}
