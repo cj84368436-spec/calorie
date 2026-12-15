@@ -244,7 +244,7 @@ function ReceiptPreview({ data, demo }: { data: ReceiptData; demo: boolean }) {
               </Text>
             ) : !unlocked ? (
               <Text style={s.muted}>
-                강불 디자인은 영수증 팩에 들어 있어요. 종이 디자인은 언제든
+                강불 디자인은 Pro 또는 디자인 팩으로 열려요. 종이 디자인은 언제든
                 무료로 저장하고 공유할 수 있어요.
               </Text>
             ) : null}

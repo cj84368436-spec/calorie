@@ -1,6 +1,7 @@
 // 기록을 복원한 후 라우터를 열고 포그라운드에서 날짜와 건강 기록을 갱신한다.
 import { useEffect, useState } from "react";
 import { ActivityIndicator, AppState, Text, View } from "react-native";
+import { measure } from "../src/qaMetrics";
 import { Stack, type ErrorBoundaryProps } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { restore, pollSteps, refreshSurfaces } from "../src/store/useDayLog";
@@ -45,9 +46,12 @@ export default function Layout() {
     [failed, fail] = useState<Error>(),
     [attempt, retry] = useState(0);
   useEffect(() => {
+    measure("open");
+    const visits = AppState.addEventListener("change",state=>{if(state==="active") measure("open");});
     restore()
       .then(() => setReady(true))
       .catch((error) => fail(error instanceof Error ? error : new Error()));
+    return ()=>visits.remove();
   }, [attempt]);
   useEffect(() => {
     if (!ready) return;

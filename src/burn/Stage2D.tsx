@@ -66,8 +66,8 @@ export function Stage2D({
             width: foodW,
             height: foodH,
             marginBottom: plateH * 0.35,
-            opacity: 0.25 + 0.75 * left,
-            transform: [{ scale: 0.85 + 0.15 * left }],
+            opacity: left === 0 ? 0 : 1,
+            transform: [{ translateY: (1-left)*foodH*0.24 }, { scale: 0.52 + 0.48 * left }],
           }}
         />
       )}

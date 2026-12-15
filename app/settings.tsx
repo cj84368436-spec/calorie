@@ -1,4 +1,5 @@
 // 건강 연결, 수동 걸음, 알림과 앱 환경설정을 관리한다.
+import { measure } from "../src/qaMetrics";
 import { useCallback, useRef, useState } from "react";
 import {
   Alert,
@@ -328,6 +329,7 @@ export default function Settings() {
           onPress={() => {
             setEraseOpen(false);
             eraseRecords();
+            measure("reset");
             router.replace("/onboarding");
           }}
         />

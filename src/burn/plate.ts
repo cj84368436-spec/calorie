@@ -10,6 +10,7 @@ const SINK_RATIO = 0.06;
  * 붙이고, 타는 동안 아주 조금씩 가라앉혀 접시에 안착한 것처럼 보이게 한다.
  */
 export function burnPlacement(p: number, foodHeight: number): BurnPlacement {
+  "worklet";
   const t = Math.min(1, Math.max(0, p));
   const scale = 1 - 0.3 * t;
   return { scale, translateY: foodHeight * t * (scale + SINK_RATIO) };

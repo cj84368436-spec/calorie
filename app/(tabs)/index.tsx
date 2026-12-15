@@ -13,6 +13,7 @@ import * as Haptics from "expo-haptics";
 import { useAudioPlayer } from "expo-audio";
 import { BurnStage } from "../../src/burn/BurnStage";
 import {
+  nextWalk,
   remainingMinutes,
   remainingSteps,
 } from "../../src/data/calc";
@@ -191,7 +192,7 @@ export default function Main() {
   }, [visible, last]);
   useEffect(() => {
     if (visible && state === "blue" && lastFlame.current !== "blue") {
-      void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      if (!reduced) void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(()=>undefined);
       if (book.settings.sound) {
         void sound.seekTo(0).then(() => sound.play());
       }
@@ -260,6 +261,7 @@ export default function Main() {
     !book.settings.hasEnteredSteps &&
     !healthConnection(!!book.settings.healthEnabled, healthStatus, day)
       .connected;
+  const goal = nextWalk(total, burnedKcal, kg);
   const hint = needsHealth
     ? "오늘 걸음을 직접 입력하거나 설정에서 건강 앱을 연결해요"
     : dateNotice
@@ -273,7 +275,9 @@ export default function Main() {
         : total > 0 && total <= 10 && !unknownCalories
           ? "이건 안 태워도 돼요"
           : total > 0 && pct < 100 && !unknownCalories
-            ? `산책 약 ${walk}분 · 체중 ${kg}kg 기준`
+            ? goal && goal.percent > pct
+              ? `약 ${goal.steps}보 더 걸으면 ${goal.percent}% · ${kg}kg 기준`
+              : `산책 약 ${walk}분 · 체중 ${kg}kg 기준`
             : undefined;
   const label = `${currentFood?.name ?? "접시"}, ${pct}퍼센트 태우기, ${remaining}`;
   return (

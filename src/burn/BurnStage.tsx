@@ -244,9 +244,8 @@ function SkiaStage({
           ? 1 + (0.06 * (t - 180)) / 30
           : Math.max(0.85, 1.06 - (0.21 * (t - 210)) / 80);
     // 타는 동안 남은 음식이 접시 쪽으로 줄면서 잘린 경계가 접시 면에 붙어 있게 한다.
-    const placement = reduced
-      ? { scale: 1, translateY: 0 }
-      : burnPlacement(p.value, fh);
+    // 모션을 줄여도 잘린 음식의 밑면은 접시 위에 고정한다.
+    const placement = burnPlacement(p.value, fh);
     return [
       {
         translateY:
@@ -339,6 +338,8 @@ function SkiaStage({
             />
           );
         })}
+        {food && !done && <Oval x={w * 0.25} y={bottom - h * 0.015}
+          width={w * 0.5} height={h * 0.07} color="#713407" opacity={0.12} />}
         <Group origin={vec(w / 2, bottom)} transform={transform}>
           {img && (
             <Group opacity={foodAlpha}>

@@ -1,5 +1,6 @@
 // 일일 활동과 설정 변경을 구독하고 로컬 스냅샷을 갱신한다.
 import { useSyncExternalStore } from "react";
+import { measure } from "../qaMetrics";
 import * as Haptics from "expo-haptics";
 import { Alert } from "react-native";
 import {
@@ -74,6 +75,10 @@ function commit(next: Book, feedback = true) {
   const completed = next.days[next.date].completionUid;
   const shouldVibrate =
     feedback && completed && completed !== book.days[next.date]?.completionUid;
+  if (!realBeforeDemo && !next.settings.demo) {
+    if (!book.settings.onboarded && next.settings.onboarded) measure("onboard");
+    if (next.showcase.length > book.showcase.length) measure("success");
+  }
   book = next;
   if (shouldVibrate)
     void Haptics.notificationAsync(

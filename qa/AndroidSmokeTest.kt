@@ -75,5 +75,10 @@ class AndroidSmokeTest {
         tap("Pro 위젯 살펴보기", true)
         see("7일 무료체험")
         capture("paywall")
+        tap("홈 화면 위젯 미리보기")
+        see("태우기 47%")
+        tap("중형")
+        see("태울 칼로리 345 kcal")
+        capture("widget")
     }
 }

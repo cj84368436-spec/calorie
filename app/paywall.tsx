@@ -26,6 +26,8 @@ import {
 } from "../src/billing/model";
 import { usePro } from "../src/store/usePro";
 import { Button, Page } from "../src/ui/Controls";
+import { measure } from "../src/qaMetrics";
+import { WidgetPreview } from "../src/ui/WidgetPreview";
 import { Mascot } from "../src/ui/Mascot";
 import { Tag } from "../src/ui/Tag";
 import { color, space, styles as s } from "../src/ui/theme";
@@ -50,11 +52,13 @@ export default function Paywall() {
   const billing = usePro();
   const { product: focus } = useLocalSearchParams<{ product?: string }>();
   const receiptOnly = focus === "receipt";
+  const [preview, setPreview] = useState(false);
   const [notice, setNotice] = useState("");
   const working = billing.busy || billing.status === "loading";
   const trialPlan = billing.plans.find((plan) => plan.id === "yearly" && plan.trial);
 
   useEffect(() => {
+    measure("offer");
     void initBilling();
   }, []);
 
@@ -94,7 +98,7 @@ export default function Paywall() {
         {plan && <Text style={s.head}>{priceLabel(plan)}</Text>}
         {trial && (
           <Text style={s.muted}>
-            무료 체험이 끝나면 {priceLabel(plan!)}에 자동으로 갱신돼요.
+            7일 후 {priceLabel(plan!)} 자동 갱신
           </Text>
         )}
         <Pressable
@@ -104,7 +108,12 @@ export default function Paywall() {
           disabled={!available}
           onPress={async () => {
             setNotice("");
-            setNotice(outcomes[await purchasePlan(id)]);
+            measure("checkout");
+            if (trial) measure("trialOfferCheckout");
+            const result = await purchasePlan(id);
+            if (result==="completed") measure("entitled");
+            if (result==="failed" || result==="cancelled") measure(result==="failed" ? "failed" : "cancel");
+            setNotice(outcomes[result]);
           }}
           style={({ pressed }) => [
             s.button,
@@ -142,6 +151,8 @@ export default function Paywall() {
                 <Text style={s.text}>진열장 전체 기록 (무료는 최근 60개)</Text>
               </View>
             </View>
+            <Button label={preview ? "미리보기 접기" : "홈 화면 위젯 미리보기"} onPress={()=>{if (!preview) measure("preview"); setPreview(!preview);}} />
+            {preview && <WidgetPreview/>}
             {purchaseCard("yearly")}
             {purchaseCard("monthly")}
             <Text style={s.muted}>
@@ -155,7 +166,7 @@ export default function Paywall() {
             추가 영수증 디자인
           </Text>
           <Text style={s.text}>
-            종이 영수증은 무료예요. 강불 디자인은 한 번 사면 계속 쓸 수 있어요.
+            종이는 무료예요. 강불 디자인은 Pro에 포함되며, 단건으로 사면 구독 없이 계속 쓸 수 있어요.
           </Text>
           {purchaseCard("receipt")}
         </View>

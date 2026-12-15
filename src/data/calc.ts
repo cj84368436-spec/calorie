@@ -42,3 +42,12 @@ export function summary(
     percent: total > 0 ? Math.min(100, (100 * burnKcal) / total) : 0,
   };
 }
+
+// 한 번에 500보 이하로 다음 진행률을 보여 준다. 기록에는 더하지 않는다.
+export function nextWalk(total: number, burned: number, kg: number) {
+  if (![total, burned, kg].every(Number.isFinite) || total <= 0 || kg <= 0 || burned < 0 || burned >= total) return null;
+  const steps = Math.min(500, Math.ceil((total - burned) / stepsKcal(1, kg)));
+  const estimate = burned + stepsKcal(steps, kg);
+  const percent = estimate >= total ? 100 : Math.min(99, Math.round(estimate * 100 / total));
+  return { steps, percent };
+}
