@@ -114,7 +114,6 @@ export function BurnStage(props: Props) {
         width={props.width}
         height={props.height}
         label={props.label}
-        notice="이 브라우저에서는 조각 효과를 켤 수 없어 간단한 화면으로 보여드려요"
       />
     );
   return <SkiaStage {...props} />;

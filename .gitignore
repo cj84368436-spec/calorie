@@ -44,3 +44,4 @@ yarn-error.*
 # prebuild가 targets/ 아래에 만드는 파생 파일
 targets/*/Info.plist
 targets/*/Assets.xcassets/
+/public/canvaskit.wasm

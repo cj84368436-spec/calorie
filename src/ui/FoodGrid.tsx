@@ -2,7 +2,7 @@
 import { FlatList, Text, useWindowDimensions } from "react-native";
 import type { Food } from "../data/foods";
 import { FoodCard } from "./FoodCard";
-import { space, styles as s } from "./theme";
+import { size, space, styles as s } from "./theme";
 export function FoodGrid({
   data,
   pick,
@@ -14,8 +14,9 @@ export function FoodGrid({
   favoriteIds?: string[];
   emptyMessage?: string;
 }) {
-  const { width } = useWindowDimensions();
-  const w = (width - 2 * space.md - 2 * space.xs) / 3;
+  const { width, fontScale } = useWindowDimensions();
+  const columns = width < 350 || fontScale > 1.2 ? 2 : 3;
+  const w = Math.floor((Math.min(width, size.maxWidth) - 2 * space.md - (columns - 1) * space.xs) / columns);
   return (
     <FlatList
       data={data}
@@ -23,7 +24,8 @@ export function FoodGrid({
       ListEmptyComponent={
         emptyMessage ? <Text style={s.muted}>{emptyMessage}</Text> : undefined
       }
-      numColumns={3}
+      key={columns}
+      numColumns={columns}
       keyExtractor={(f) => f.id}
       contentContainerStyle={{ padding: space.md, gap: space.sm }}
       columnWrapperStyle={{

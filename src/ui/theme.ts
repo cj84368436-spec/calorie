@@ -1,15 +1,15 @@
 // 화면과 셰이더에서 공유하는 색상, 크기, 글꼴, 여백을 정의한다.
 import { Platform, StyleSheet } from "react-native";
 export const color = {
-  paper: "#FFFBF5",
+  paper: "#FFF9F2",
   surface: "#FFFFFF",
-  stage: "#F7EBDD",
+  stage: "#FFE6C8",
   ink: "#322820",
   muted: "#706257",
   kcal: "#706257",
   line: "#E9DFD2",
   track: "#E9DED1",
-  accent: "#AA431D",
+  accent: "#B6380E",
   orange: "#FF6A1A",
   yellow: "#FFC24B",
   blue: "#3FA9FF",
@@ -21,18 +21,19 @@ export const color = {
   shadow: "#BC9E88",
   dark: "#392F33",
   scrim: "#251C1666",
-  pale: "#F7DEC8",
+  pale: "#FFEADA",
   success: "#894123",
 };
 export const space = { tiny: 4, xs: 8, sm: 12, md: 16, lg: 24, xl: 32 };
 export const size = {
-  header: 48,
+  maxWidth: 580,
+  header: 60,
   tap: 44,
-  gauge: 6,
+  gauge: 10,
   tag: 17,
   caption: 12,
   cardW: 96,
-  cardH: 112,
+  cardH: 132,
   radius: 18,
   stageRatio: 0.50,
   foodWidthRatio: 0.87,
@@ -42,7 +43,7 @@ export const size = {
 const keepAll = Platform.OS === "web" ? ({ wordBreak: "keep-all" } as const) : null;
 
 export const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: color.paper },
+  page: { flex: 1, width: "100%", maxWidth: size.maxWidth, alignSelf: "center", backgroundColor: color.paper },
   body: { paddingHorizontal: space.md, gap: space.sm },
   row: { flexDirection: "row", alignItems: "center", gap: space.xs },
   spread: {
@@ -57,8 +58,8 @@ export const styles = StyleSheet.create({
     justifyContent: "space-between",
     paddingHorizontal: space.md,
   },
-  title: { fontSize: 26, fontWeight: "800", color: color.ink, ...keepAll },
-  primaryValue: { fontSize: 36, fontWeight: "800", color: color.ink, ...keepAll },
+  title: { letterSpacing: -0.8, fontSize: 26, fontWeight: "800", color: color.ink, ...keepAll },
+  primaryValue: { letterSpacing: -1.1, fontSize: 32, fontWeight: "800", color: color.ink, ...keepAll },
   head: { fontSize: 19, fontWeight: "700", color: color.ink, ...keepAll },
   text: { fontSize: 15, color: color.ink, ...keepAll },
   tag: { fontSize: size.tag, fontWeight: "700", color: color.ink, ...keepAll },
@@ -80,7 +81,7 @@ export const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  primary: { backgroundColor: color.accent },
+  primary: { backgroundColor: color.accent, minHeight: 50 },
   buttonText: { color: color.ink, fontWeight: "700", fontSize: 15, ...keepAll },
   white: { color: color.surface },
   icon: {
