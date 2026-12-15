@@ -8,7 +8,7 @@ import {
   useWindowDimensions,
 } from "react-native";
 import { Redirect, router } from "expo-router";
-import { Flame as FlameIcon, Layers, Settings2 } from "lucide-react-native";
+import { Flame as FlameIcon, ChevronDown, ChevronUp, Layers, Settings2, Footprints, Trophy, Activity, Plus } from "lucide-react-native";
 import * as Haptics from "expo-haptics";
 import { useAudioPlayer } from "expo-audio";
 import { BurnStage } from "../../src/burn/BurnStage";
@@ -19,7 +19,7 @@ import {
 import { burnDisplay } from "../../src/data/burnDisplay";
 import { foodById } from "../../src/data/foods";
 import { previousPlate } from "../../src/data/rollover";
-import { plateHeadline, plateState } from "../../src/data/plateState";
+import { plateState } from "../../src/data/plateState";
 import { durations, labels, type Workout } from "../../src/data/met";
 import { totalKcal, type DayLog } from "../../src/data/rollover";
 import { completionStreak } from "../../src/data/completionStreak";
@@ -49,7 +49,7 @@ import { demoBadge, fatEstimateNotice } from "../../src/legal/notices";
 
 export default function Main() {
   const { book, day, items, pending, top } = usePlate();
-  const { width, height } = useWindowDimensions(),
+  const { width, height, fontScale } = useWindowDimensions(),
     { visible, quiet } = useStageVisible();
   const [healthStatus, setHealthStatus] = useState<HealthStatus>();
   useEffect(() => {
@@ -72,6 +72,7 @@ export default function Main() {
     () => previousPlate(book.days, day.date),
     [book.days, day.date],
   );
+  const [detailsOpen, setDetailsOpen] = useState(false);
   const [stepsOpen, setStepsOpen] = useState(false);
   const [activityOpen, setActivityOpen] = useState(false);
   const [demoOpen, setDemoOpen] = useState(false);
@@ -219,7 +220,7 @@ export default function Main() {
     reduced,
   ]);
   if (!book.settings.onboarded) return <Redirect href="/onboarding" />;
-  const stageW = width - 2 * space.md,
+  const stageW = Math.min(width, size.maxWidth) - 2 * space.md,
     targetHeight = height * size.stageRatio;
   // 무대는 남은 높이에 맞추되, 너무 납작해지지 않게 최소 높이를 둔다.
   const stageH =
@@ -240,7 +241,7 @@ export default function Main() {
   const remaining = unknownCalories
     ? "칼로리 확인 필요"
     : total === 0
-      ? "빈 접시"
+      ? "오늘의 첫 접시"
       : pct === 100
         ? "다 태웠어요"
         : `${steps.toLocaleString()}보 남음`;
@@ -252,7 +253,7 @@ export default function Main() {
     !healthConnection(!!book.settings.healthEnabled, healthStatus, day)
       .connected;
   const hint = needsHealth
-    ? "오늘 걸음을 직접 입력하거나 설정에서 건강 앱을 연결해요"
+    ? "걸음을 직접 입력하거나 설정에서 건강 앱을 연결하세요."
     : dateNotice
       ? "새로운 날이 시작됐어요"
       : current?.days && pending.length
@@ -270,10 +271,10 @@ export default function Main() {
   return (
     <Page>
       <View style={s.bar}>
-        <View style={s.row}>
+        <View style={[s.row, { flexShrink: 1 }]}>
           <FlameIcon size={22} color={color.accent} />
           <Text style={s.head}>칼로리</Text>
-          <Text style={s.muted}>
+          <Text numberOfLines={1} style={[s.muted, { flexShrink: 1 }]}>
             {Number(day.date.slice(5, 7))}월 {Number(day.date.slice(8))}일
           </Text>
           {!book.settings.demo && streak >= 1 && (
@@ -286,7 +287,8 @@ export default function Main() {
           )}
           <Pressable
             accessibilityLabel="설정"
-            style={s.icon}
+            accessibilityRole="button"
+            style={[s.icon, { backgroundColor: color.surface, borderRadius: 22 }]}
             onPress={() => router.push("/settings")}
           >
             <Settings2 color={color.ink} size={23} />
@@ -347,6 +349,11 @@ export default function Main() {
             ) : (
               <View style={{ height: stageH }} />
             )}
+            {!currentFood && !total && (
+              <Pressable accessibilityRole="button" accessibilityLabel="첫 음식 선택하기"
+                onPress={() => router.push("/add")}
+                style={{ position: "absolute", top: 0, left: 0, bottom: 0, right: 0 }} />
+            )}
             <Pressable
               style={[
                 s.row,
@@ -360,7 +367,7 @@ export default function Main() {
                   borderRadius: size.radius,
                 },
               ]}
-              accessibilityLabel="접시 목록"
+              accessibilityRole="button" accessibilityLabel="접시 목록"
               onPress={() => open(true)}
             >
               <Layers size={16} color={color.accent} />
@@ -375,7 +382,7 @@ export default function Main() {
             onLayout={({ nativeEvent }) =>
               setSummaryHeight(nativeEvent.layout.height)
             }
-            style={{ gap: space.xs }}
+            style={[s.block, { gap: space.xs }]}
           >
             <View style={[s.spread, { gap: space.xs }]}>
               <Text
@@ -384,27 +391,36 @@ export default function Main() {
               >
                 {remaining}
               </Text>
-              <Tag text={pct + "%"} />
+              {total > 0 && <Tag text={pct + "%"} />}
             </View>
-            <Gauge percent={pct} duration={reduced || !visible ? 0 : 300} />
+            {total > 0 ? (
+              <Gauge percent={pct} duration={reduced || !visible ? 0 : 300} />
+            ) : (
+              <Text style={s.text}>음식을 담으면 남은 걸음 수와 예상 산책 시간이 보여요.</Text>
+            )}
             {total > 0 && !burned.hasBurn && (
-              <Text style={s.small}>아직 태운 칼로리가 없어요</Text>
+              <Text style={s.small}>목표 {burnDisplay(total).kcalLabel} · 걸음이나 활동을 기록해 보세요</Text>
             )}
             {burned.hasBurn && (
               <View style={{ gap: space.tiny }}>
-                <Text style={[s.head, { color: color.accent }]}>
-                  {plateHeadline(plate) ??
-                    (pct >= 100 ? "오늘 접시 완료!" : "오늘 접시 태우는 중!")}
-                </Text>
-                <Text style={s.small}>
-                  활동량 기준 추정 · {burned.kcalLabel} 태웠어요
-                  {pct < 100 ? ` · 목표 ${burnDisplay(total).kcalLabel}` : ""}
-                </Text>
+                <View style={[s.spread, { flexWrap: "wrap", gap: space.xs }]}>
+                  <Text style={s.text}>소모 추정 <Text style={s.buttonText}>{burned.kcalLabel}</Text></Text>
+                  <Text style={s.muted}>목표 {burnDisplay(total).kcalLabel}</Text>
+                </View>
+                {plate.count > 1 && <Text style={s.muted}>음식 {plate.count}개 중 {plate.done}개 완료</Text>}
                 {burned.fatLabel && (
-                  <>
-                    <Text style={s.small}>{burned.fatLabel}</Text>
-                    <Text style={s.small}>{fatEstimateNotice}</Text>
-                  </>
+                  <View>
+                    <Pressable accessibilityRole="button" accessibilityState={{ expanded: detailsOpen }}
+                      onPress={() => setDetailsOpen(open => !open)}
+                      style={[s.row, { minHeight: size.tap }]}>
+                      <Text style={[s.buttonText, { color: color.accent }]}>소모량 환산 기준</Text>
+                      {detailsOpen ? <ChevronUp size={16} color={color.accent} /> : <ChevronDown size={16} color={color.accent} />}
+                    </Pressable>
+                    {detailsOpen && <>
+                      <Text style={s.muted}>{burned.fatLabel}</Text>
+                      <Text style={s.small}>{fatEstimateNotice}</Text>
+                    </>}
+                  </View>
                 )}
               </View>
             )}
@@ -441,7 +457,8 @@ export default function Main() {
           <Button
             wide
             primary
-            label="＋ 음식 담기"
+            icon={width / (fontScale || 1) >= 375 && <Plus size={20} color={color.surface} />}
+            label="음식 담기"
             onPress={() => router.push("/add")}
           />
           {recent.length > 0 && (
@@ -455,16 +472,19 @@ export default function Main() {
         <View style={s.row}>
           <Button
             wide
+            icon={width / (fontScale || 1) >= 375 && <Footprints size={17} color={color.accent} />}
             label="걸음 입력"
             onPress={() => setStepsOpen(true)}
           />
           <Button
             wide
+            icon={width / (fontScale || 1) >= 375 && <Activity size={17} color={color.accent} />}
             label="활동 추가"
             onPress={() => setActivityOpen(true)}
           />
           <Button
             wide
+            icon={width / (fontScale || 1) >= 375 && <Trophy size={17} color={color.accent} />}
             label="진열장"
             onPress={() => router.push("/showcase")}
           />

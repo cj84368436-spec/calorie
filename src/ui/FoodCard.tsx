@@ -28,7 +28,8 @@ export function FoodCard({
       onPress={onPress}
       style={({ pressed }) => ({
         width,
-        height: size.cardH,
+        minHeight: size.cardH,
+        paddingVertical: 8,
         alignItems: "center",
         justifyContent: "center",
         backgroundColor: pressed ? color.pale : color.surface,
@@ -53,10 +54,10 @@ export function FoodCard({
       <Image
         source={food.icon}
         resizeMode="contain"
-        style={{ width: 64, height: 51 }}
+        style={{ width: 74, height: 56 }}
       />
       <Text
-        numberOfLines={1}
+        numberOfLines={2}
         adjustsFontSizeToFit
         minimumFontScale={0.8}
         style={[
@@ -75,7 +76,7 @@ export function FoodCard({
           {food.unit}
         </Text>
       )}
-      <Text style={s.small} numberOfLines={1} adjustsFontSizeToFit>
+      <Text style={[s.small, { color: color.accent, fontWeight: "800", fontSize: 13 }]}>
         {calories}
       </Text>
     </Pressable>

@@ -51,6 +51,7 @@
     "typescript": "~6.0.3"
   },
   "scripts": {
+    "postinstall": "setup-skia-web public",
     "start": "expo start --dev-client",
     "android": "expo run:android",
     "ios": "expo run:ios",

@@ -11,7 +11,7 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { X } from "lucide-react-native";
-import { color, space, styles as s } from "./theme";
+import { color, size, space, styles as s } from "./theme";
 export function Page({ children }: { children: ReactNode }) {
   return <SafeAreaView style={s.page}>{children}</SafeAreaView>;
 }
@@ -21,8 +21,16 @@ export function Button({
   primary,
   wide,
   onLongPress,
+  icon,
+  hint,
+  disabled,
+  selected,
 }: {
   label: string;
+  icon?: ReactNode;
+  hint?: string;
+  disabled?: boolean;
+  selected?: boolean;
   onPress: () => void;
   primary?: boolean;
   wide?: boolean;
@@ -32,21 +40,27 @@ export function Button({
     <Pressable
       accessibilityRole="button"
       onPress={onPress}
+      accessibilityLabel={hint ?? label}
+      accessibilityState={{ disabled, selected }}
+      disabled={disabled}
       onLongPress={onLongPress}
       style={({ pressed }) => [
         s.button,
         primary && s.primary,
+        !!icon && { flexDirection: "row", gap: 5 },
+        disabled && { opacity: 0.45 },
         wide && { flex: 1, minWidth: 0, paddingHorizontal: space.xs },
         pressed && { opacity: 0.75 },
       ]}
     >
+      {icon}
       <Text
-        numberOfLines={1}
+        numberOfLines={wide ? 2 : 1}
         adjustsFontSizeToFit
         minimumFontScale={0.85}
         style={[
           s.buttonText,
-          { textAlign: "center" },
+          { textAlign: "center", flexShrink: 1 },
           primary && s.white,
         ]}
       >
@@ -94,7 +108,7 @@ export function Sheet({
         <SafeAreaView
           edges={["bottom"]}
           style={{
-            maxHeight: "80%",
+            maxHeight: "80%", width: "100%", maxWidth: size.maxWidth, alignSelf: "center",
             backgroundColor: color.paper,
             borderTopLeftRadius: space.lg,
             borderTopRightRadius: space.lg,
@@ -102,8 +116,8 @@ export function Sheet({
           }}
         >
           <View style={s.spread}>
-            <Text style={s.head}>{title}</Text>
-            <Pressable accessibilityLabel="닫기" style={s.icon} onPress={close}>
+            <Text style={[s.head, {flexShrink: 1}]}>{title}</Text>
+            <Pressable accessibilityRole="button" accessibilityLabel="닫기" style={s.icon} onPress={close}>
               <X color={color.ink} />
             </Pressable>
           </View>

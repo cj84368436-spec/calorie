@@ -57,7 +57,7 @@ export default function Showcase() {
       first: false,
     })),
   ];
-  const cardWidth = (width - 2 * space.md - 2 * space.xs) / 3;
+  const cardWidth = (Math.min(width, size.maxWidth) - 2 * space.md - 2 * space.xs) / 3;
   // 오늘 접시 상태와 최근 7일 기록을 본문과 같은 계산으로 보여 준다.
   const plate = plateState(book.days[book.date], book.showcase);
   const week = weekRows(book);

@@ -1,6 +1,7 @@
 // 이름과 카테고리로 음식을 찾고 먹은 양을 접시에 담는다.
 import { useMemo, useState } from "react";
-import { Keyboard, ScrollView, Text, TextInput, View } from "react-native";
+import { Search, X } from "lucide-react-native";
+import { Pressable, Keyboard, ScrollView, Text, TextInput, View } from "react-native";
 import { router } from "expo-router";
 import {
   customFoodNameLimit,
@@ -117,20 +118,25 @@ export default function Add() {
         <Button label="닫기" onPress={() => router.back()} />
       </View>
       <View style={{ paddingHorizontal: space.md, gap: space.xs, marginTop: space.sm }}>
-        <TextInput
-          accessibilityLabel="음식 이름 검색"
-          placeholder="음식 이름으로 검색"
-          placeholderTextColor={color.muted}
-          value={query}
-          onChangeText={(value) => {
-            setQuery(value);
-            // 검색을 시작하면 접혀 있던 카테고리 필터를 풀어 전체에서 보여 준다.
-            if (value.trim() && category !== "전체") setCategory("전체");
-          }}
-          clearButtonMode="while-editing"
-          returnKeyType="search"
-          style={[s.input, { backgroundColor: color.surface }]}
-        />
+        <View style={[s.input, s.row, { backgroundColor: color.surface, paddingRight: 0 }]}>
+          <Search color={color.muted} size={19} />
+          <TextInput
+            accessibilityLabel="음식 이름 검색"
+            placeholder="음식 이름으로 검색"
+            placeholderTextColor={color.muted}
+            value={query}
+            onChangeText={(value) => {
+              setQuery(value);
+              // 검색을 시작하면 접혀 있던 카테고리 필터를 풀어 전체에서 보여 준다.
+              if (value.trim() && category !== "전체") setCategory("전체");
+            }}
+            clearButtonMode="never"
+            returnKeyType="search"
+            style={{ flex: 1, minWidth: 0, minHeight: 48, color: color.ink, fontSize: 16 }}
+          />
+          {!!query && <Pressable accessibilityRole="button" accessibilityLabel="검색어 지우기"
+            style={s.icon} onPress={() => setQuery("")}><X size={18} color={color.muted} /></Pressable>}
+        </View>
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
@@ -141,7 +147,7 @@ export default function Add() {
             <Button
               key={option}
               label={option}
-              primary={view === option}
+              selected={view === option} primary={view === option}
               onPress={() => setView(option)}
             />
           ))}
@@ -163,7 +169,7 @@ export default function Add() {
               <Button
                 key={option}
                 label={option}
-                primary={category === option}
+                selected={category === option} primary={category === option}
                 onPress={() => setCategory(option)}
               />
             ))}
@@ -209,12 +215,12 @@ export default function Add() {
             <Text style={s.muted}>{food.unit} 기준 · {food.kcal} kcal</Text>
             <View style={s.spread}>
               <Button
-                label="−"
+                label="−" hint="양 줄이기" disabled={qty <= 0.5}
                 onPress={() => setQty((value) => Math.max(0.5, value - 0.5))}
               />
               <Text style={s.tag}>{food.unit} × {qty}</Text>
               <Button
-                label="＋"
+                label="＋" hint="양 늘리기" disabled={qty >= 5}
                 onPress={() => setQty((value) => Math.min(5, value + 0.5))}
               />
             </View>

@@ -14,7 +14,7 @@ import { activityKcal } from "../src/health/activity";
 import type { HealthStatus } from "../src/health";
 import { safetyNotice } from "../src/legal/notices";
 import { useStageVisible } from "../src/ui/useStageVisible";
-import { color, space, styles as s } from "../src/ui/theme";
+import { color, size, space, styles as s } from "../src/ui/theme";
 
 export default function Onboarding() {
   const [food, setFood] = useState<Food>();
@@ -95,17 +95,17 @@ export default function Onboarding() {
       </View>
       {!food ? (
         <>
-          <View style={[s.body, s.row, { paddingVertical: space.lg }]}>
+          <View style={[s.body, s.row, { paddingVertical: space.md, marginHorizontal: space.md, backgroundColor: color.pale, borderRadius: 22 }]}>
             <View style={{ flex: 1, gap: space.tiny }}>
-              <Text style={s.title}>첫 접시에 뭘 담을까요?</Text>
+              <Text style={s.title}>첫 접시를 골라요</Text>
               <Text style={s.muted}>
-                오늘의 배달 메뉴를 골라 봐요. 접시 위에서 어떻게 변할까요?
+                음식을 누르면 활동량에 따라 달라지는 모습을 볼 수 있어요.
               </Text>
             </View>
-            <Mascot name="burger" size={84} />
+            <Mascot name="pizza" size={76} />
           </View>
           <FoodGrid data={starterFoods} pick={setFood} />
-          <View style={[s.body, { paddingBottom: space.lg }]}>
+          <View style={[s.body, { paddingVertical: space.xs }]}>
             <Text style={s.small}>{safetyNotice}</Text>
           </View>
         </>
@@ -128,7 +128,7 @@ export default function Onboarding() {
               finale={false}
               state={progress >= 1 ? "done" : progress > 0 ? "slow" : "idle"}
               reduced={reduced}
-              width={width - 2 * space.md}
+              width={Math.min(width, size.maxWidth) - 2 * space.md}
               height={Math.min(height * 0.34, 260)}
               label={food.name + (example ? " 예시 접시" : " 오늘의 접시")}
             />

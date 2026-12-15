@@ -40,6 +40,12 @@ stub("expo-haptics", {
 stub("expo-audio", { useAudioPlayer: () => ({}) });
 stub("lucide-react-native", {
   Flame: "Flame",
+  ChevronDown: "ChevronDown",
+  ChevronUp: "ChevronUp",
+  Footprints: "Footprints",
+  Trophy: "Trophy",
+  Activity: "Activity",
+  Plus: "Plus",
   Layers: "Layers",
   Settings2: "Settings",
 });
