@@ -1,6 +1,7 @@
 // 오늘의 접시, 전체 소각 게이지와 운동 기록을 한 화면에서 조작한다.
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
+  Image,
   Pressable,
   ScrollView,
   Text,
@@ -11,6 +12,7 @@ import { Redirect, router } from "expo-router";
 import { Flame as FlameIcon, Layers, Settings2 } from "lucide-react-native";
 import * as Haptics from "expo-haptics";
 import { useAudioPlayer } from "expo-audio";
+import { portion } from "../../src/burn/portion";
 import { BurnStage } from "../../src/burn/BurnStage";
 import {
   nextWalk,
@@ -229,7 +231,7 @@ export default function Main() {
     lastPercent.current = pct;
   }, [visible, reduced, pct, state]);
   if (!book.settings.onboarded) return <Redirect href="/onboarding" />;
-  const stageW = width - 2 * space.md,
+  const stageW = Math.min(width, 600) - 2 * space.md,
     targetHeight = height * (items.length > 1 ? 0.36 : 0.43);
   // 무대는 남은 높이에 맞추되, 너무 납작해지지 않게 최소 높이를 둔다.
   const stageH =
@@ -240,10 +242,6 @@ export default function Main() {
         )
       : targetHeight;
   const currentFood = current ? foodById(current.foodId) : undefined;
-  const others = pending
-    .filter((i) => i.uid !== current?.uid)
-    .slice(0, 2)
-    .map((i) => foodById(i.foodId));
   const unknownCalories = pending.some(
     (item) => foodById(item.foodId).kcal === null,
   );
@@ -279,9 +277,13 @@ export default function Main() {
               ? `약 ${goal.steps}보 더 걸으면 ${goal.percent}% · ${kg}kg 기준`
               : `산책 약 ${walk}분 · 체중 ${kg}kg 기준`
             : undefined;
-  const label = `${currentFood?.name ?? "접시"}, ${pct}퍼센트 태우기, ${remaining}`;
+  const serving = current ? portion(current) : undefined;
+  const label = currentFood && serving
+    ? `${currentFood.name} ${serving.percent}퍼센트 소각, 오늘 접시 전체 ${pct}퍼센트, ${remaining}`
+    : remaining;
   return (
     <Page>
+      <View style={{flex:1,width:"100%",maxWidth:600,alignSelf:"center"}}>
       <View style={s.bar}>
         <View style={s.row}>
           <FlameIcon size={22} color={color.accent} />
@@ -340,14 +342,14 @@ export default function Main() {
               <BurnStage
                 key={current?.uid ?? "empty"}
                 food={currentFood}
-                behind={others}
                 duration={reduced ? 0 : 780}
                 progress={current ? progress(current) : 0}
                 state={current && progress(current) >= 1 ? "done" : state}
                 width={stageW}
                 height={stageH}
                 reduced={reduced}
-                initialProgress={startProgress ?? 0}
+                initialProgress={startProgress}
+                serving={serving}
                 entry={
                   entering ??
                   (current && Date.now() - current.addedAt < 1200
@@ -398,9 +400,9 @@ export default function Main() {
               >
                 {remaining}
               </Text>
-              <Tag text={pct + "%"} />
+              <Tag complete={pct === 100} text={(items.length > 1 ? "전체 " : "") + pct + "%"} />
             </View>
-            <Gauge percent={pct} duration={reduced || !visible ? 0 : 300} />
+            <Gauge percent={pct} duration={reduced || !visible ? 0 : 560} />
             <View style={s.spread}>
               <Text style={[s.buttonText,{color:color.accent}]}>
                 {burned.kcalLabel} / {Math.round(total).toLocaleString("ko-KR")} kcal
@@ -411,13 +413,16 @@ export default function Main() {
               contentContainerStyle={{gap:8}}>
               {items.map(item => {
                 const done = item.burned >= item.kcal;
-                const percent = done ? 100 : Math.min(99,Math.max(0,Math.floor(progress(item)*100)));
+                const percent = done ? 100 : portion(item).percent;
                 return <Pressable key={item.uid} accessibilityRole="button" onPress={()=>open(true)}
-                  style={{padding:8,minHeight:48,borderRadius:12,backgroundColor:done?"#ECF7ED":color.paper}}>
+                  style={[s.row,{padding:8,minHeight:48,borderRadius:12,backgroundColor:done?"#ECF7ED":color.paper}]}>
+                  <Image accessible={false} source={foodById(item.foodId).icon} resizeMode="contain" style={{width:38,height:38}} />
+                  <View>
                   <Text style={s.buttonText}>{foodById(item.foodId).name}</Text>
                   <Text style={[s.small,{color:done ? color.success : color.accent}]}>
                     {done ? "완료" : percent ? percent+"% 소각" : top?.uid===item.uid ? "소각 중" : "대기"}
                   </Text>
+                  </View>
                 </Pressable>;
               })}
             </ScrollView>}
@@ -450,7 +455,7 @@ export default function Main() {
                 },
               ]}
             >
-              오늘 {plate.cards}번째 태우기
+              오늘 {plate.cards}개 완료
               {completedBurn.hasBurn ? ` · 총 ${completedBurn.kcalLabel}` : ""}
             </Text>
             <View style={{ flexShrink: 0 }}>
@@ -490,6 +495,7 @@ export default function Main() {
             onPress={() => router.push("/showcase")}
           />
         </View>
+      </View>
       </View>
       <Sheet open={story} close={()=>setStory(false)} title="내가 움직인 만큼" reducedMotion={reduced}>
         {story && <ActivityStory book={book} onPro={()=>{setStory(false);router.push("/paywall");}}/>}

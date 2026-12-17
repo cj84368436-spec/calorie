@@ -17,6 +17,7 @@ const stub = (id: string, value: unknown) =>
   mockModule(require.resolve(id), value);
 stub("react-native", {
   View: "View",
+  Image: "Image",
   Text: "Text",
   ScrollView: "ScrollView",
   Pressable: "Pressable",
