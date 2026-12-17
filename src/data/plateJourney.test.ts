@@ -289,3 +289,23 @@ test("담은 음식·뺀 음식·운동은 5초 되돌리기로 되살리고 걸
   await act(undo);
   assert.equal(day().workouts.length, 0);
 });
+
+test("접시 완료 직후와 재진입 때 걸음 입력 버튼은 같은 위치에서 걸음 수정을 연다", async (t) => {
+  store.setSettings({ onboarded: true });
+  await act(() => store.addFood(starterFoods[0], 1));
+  const flow = await screen(t, Home);
+  const order = () => flow.ui.root.findAll(node =>
+    ["걸음 입력","＋ 음식 담기"].includes(node.props.label)
+  ).map(node => node.props.label);
+  assert.deepEqual(order(), ["걸음 입력","＋ 음식 담기"]);
+  await act(() => store.setManualSteps(90000));
+  assert.ok(day().completionUid);
+  assert.deepEqual(order(), ["걸음 입력","＋ 음식 담기"]);
+  const restored = await screen(t, Home);
+  assert.ok(restored.ui.root.findByProps({label:"영수증"}));
+  await restored.press("걸음 입력");
+  await restored.enter("100");
+  await restored.press("걸음 수 저장");
+  assert.equal(day().manualSteps,100);
+  assert.equal(day().completionUid,undefined);
+});

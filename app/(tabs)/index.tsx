@@ -152,7 +152,8 @@ export default function Main() {
     );
     return () => clearTimeout(delay);
   }, [completion, visible, reduced]);
-  const showResult = !!completion && stampShown === completion;
+  // 도장 연출 중에도 버튼을 옮기지 않는다. 위젯 안내만 연출 뒤에 띄운다.
+  const showResult = !!completion;
   // 본문과 진열장이 같은 계산을 쓰도록 오늘 접시 상태를 한 번만 구한다.
   const plate = plateState(day, book.showcase);
   const completedToday = plate.cards > 0 &&
@@ -160,7 +161,7 @@ export default function Main() {
   const widgetEligible =
     !!widgetHelp &&
     visible &&
-    (!completion || showResult) &&
+    (!completion || stampShown === completion) &&
     completedToday &&
     book.settings.onboarded &&
     !book.settings.demo &&
@@ -467,8 +468,8 @@ export default function Main() {
           <Button
             wide
             primary={!showResult}
-            label={total > 0 && !showResult ? "걸음 입력" : "＋ 음식 담기"}
-            onPress={() => total > 0 && !showResult ? setStepsOpen(true) : router.push("/add")}
+            label={total > 0 ? "걸음 입력" : "＋ 음식 담기"}
+            onPress={() => total > 0 ? setStepsOpen(true) : router.push("/add")}
           />
           {recent.length > 0 && (
             <Button
@@ -481,8 +482,8 @@ export default function Main() {
         <View style={s.row}>
           <Button
             wide
-            label={total > 0 && !showResult ? "＋ 음식 담기" : "걸음 입력"}
-            onPress={() => total > 0 && !showResult ? router.push("/add") : setStepsOpen(true)}
+            label={total > 0 ? "＋ 음식 담기" : "걸음 입력"}
+            onPress={() => total > 0 ? router.push("/add") : setStepsOpen(true)}
           />
           <Button
             wide
