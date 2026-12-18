@@ -15,6 +15,7 @@ const stub = (id: string, value: unknown) =>
   mockModule(require.resolve(id), value);
 stub("react-native", {
   View: "View",
+  Image: "Image",
   Text: "Text",
   ScrollView: "ScrollView",
   Pressable: "Pressable",
@@ -57,8 +58,9 @@ stub("../ui/useStageVisible", {
 stub("../ui/Mascot", { Mascot: "Mascot" });
 stub("../widgets", { publishWidget: async () => {} });
 stub("../notifications/local", { syncNotifications: async () => {} });
+const billingState = { pro: false };
 stub("../billing", {
-  getAccess: () => ({}),
+  getAccess: () => billingState,
   initBilling: async () => {},
   subscribeBilling() {},
 });
@@ -153,6 +155,7 @@ test("전날 접시 두 개를 담고, 되돌리면 담기 전 접시로 돌아�
     "전날 접시가 있으면 버튼이 보인다",
   );
   await press("지난번과 같게 담기");
+  assert.equal(ui.root.findAllByProps({resizeMode:"contain"}).length, 3);
   const items = saved.days[today].items;
   assert.deepEqual(
     items.map((entry) => [entry.foodId, entry.qty, entry.original]),

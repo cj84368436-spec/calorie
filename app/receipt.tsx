@@ -193,7 +193,7 @@ function ReceiptPreview({ data, demo }: { data: ReceiptData; demo: boolean }) {
           <Button
             wide
             label="종이 영수증"
-            primary={theme === "paper"}
+            selected={theme === "paper"}
             onPress={() => setTheme("paper")}
           />
           <Button
@@ -203,7 +203,7 @@ function ReceiptPreview({ data, demo }: { data: ReceiptData; demo: boolean }) {
                 ? "강불 영수증"
                 : "강불 · 팩 미리보기"
             }
-            primary={theme === "blue"}
+            selected={theme === "blue"}
             onPress={() => setTheme("blue")}
           />
         </View>
@@ -244,7 +244,7 @@ function ReceiptPreview({ data, demo }: { data: ReceiptData; demo: boolean }) {
               </Text>
             ) : !unlocked ? (
               <Text style={s.muted}>
-                강불 디자인은 영수증 팩에 들어 있어요. 종이 디자인은 언제든
+                강불 디자인은 Pro 또는 디자인 팩으로 열려요. 종이 디자인은 언제든
                 무료로 저장하고 공유할 수 있어요.
               </Text>
             ) : null}
@@ -287,8 +287,11 @@ function ReceiptPreview({ data, demo }: { data: ReceiptData; demo: boolean }) {
           ) : (
             <>
               <Button primary label="사진에 저장" onPress={() => void run("save")} />
-              <Button label="인스타그램 스토리" onPress={() => void run("stories")} />
-              <Button label="다른 앱으로 공유" onPress={() => void run("share")} />
+              <View style={s.row}>
+                <Button wide label="인스타그램 스토리" onPress={() => void run("stories")} />
+                <Button wide label="다른 앱으로 공유" onPress={() => void run("share")} />
+              </View>
+              {!access.pro && <Button label="Pro 혜택과 디자인 팩 보기" onPress={() => router.push("/paywall")} />}
             </>
           )}
         </View>

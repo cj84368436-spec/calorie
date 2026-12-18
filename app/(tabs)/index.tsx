@@ -1,6 +1,7 @@
 // 오늘의 접시, 전체 소각 게이지와 운동 기록을 한 화면에서 조작한다.
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
+  Image,
   Pressable,
   ScrollView,
   Text,
@@ -11,8 +12,10 @@ import { Redirect, router } from "expo-router";
 import { Flame as FlameIcon, Layers, Settings2 } from "lucide-react-native";
 import * as Haptics from "expo-haptics";
 import { useAudioPlayer } from "expo-audio";
+import { portion } from "../../src/burn/portion";
 import { BurnStage } from "../../src/burn/BurnStage";
 import {
+  nextWalk,
   remainingMinutes,
   remainingSteps,
 } from "../../src/data/calc";
@@ -28,7 +31,6 @@ import { healthConnection } from "../../src/health/connection";
 import { flameState } from "../../src/health/cadence";
 import {
   inject,
-  setSettings,
   repeatPreviousPlate,
   setManualSteps,
   undoEntry,
@@ -38,14 +40,15 @@ import {
 import { usePlate, progress } from "../../src/store/usePlate";
 import { Button, Page, Sheet } from "../../src/ui/Controls";
 import { TodayPlateSheet } from "../../src/ui/TodayPlateSheet";
-import { widgetHelp, WidgetGuide } from "../../src/ui/WidgetGuide";
+import { FirstWidget } from "../../src/ui/FirstWidget";
 import { ManualSteps } from "../../src/ui/ManualSteps";
 import { UndoBar } from "../../src/ui/UndoBar";
 import { Gauge } from "../../src/ui/Gauge";
+import { ActivityStory } from "../../src/ui/ActivityStory";
 import { Tag } from "../../src/ui/Tag";
 import { useStageVisible } from "../../src/ui/useStageVisible";
 import { color, size, space, styles as s } from "../../src/ui/theme";
-import { demoBadge, fatEstimateNotice } from "../../src/legal/notices";
+import { demoBadge } from "../../src/legal/notices";
 
 export default function Main() {
   const { book, day, items, pending, top } = usePlate();
@@ -72,12 +75,11 @@ export default function Main() {
     () => previousPlate(book.days, day.date),
     [book.days, day.date],
   );
+  const [story, setStory] = useState(false);
   const [stepsOpen, setStepsOpen] = useState(false);
   const [activityOpen, setActivityOpen] = useState(false);
   const [demoOpen, setDemoOpen] = useState(false);
-  const [widgetOpen, setWidgetOpen] = useState(false);
   const undo = useUndo();
-  const widgetOpened = useRef(false);
   const [list, open] = useState(false),
     [type, select] = useState<Workout>(),
     [now, setNow] = useState(Date.now);
@@ -137,40 +139,23 @@ export default function Main() {
     day.blueAt,
   );
   const completion = day.completionUid;
-  const [stampShown, setStampShown] = useState<string>();
-  useEffect(() => {
-    setStampShown(undefined);
-    if (!visible || !completion) return;
-    const delay = setTimeout(
-      () => setStampShown(completion),
-      reduced ? 300 : 900,
-    );
-    return () => clearTimeout(delay);
-  }, [completion, visible, reduced]);
-  const showResult = !!completion && stampShown === completion;
+  const showResult = !!completion;
   // 본문과 진열장이 같은 계산을 쓰도록 오늘 접시 상태를 한 번만 구한다.
   const plate = plateState(day, book.showcase);
   const completedToday = plate.cards > 0 &&
     book.showcase.some((card) => card.date === day.date && card.at !== null);
   const widgetEligible =
-    !!widgetHelp &&
     visible &&
-    (!completion || showResult) &&
+    showResult &&
     completedToday &&
     book.settings.onboarded &&
     !book.settings.demo &&
     !book.settings.widgetPromptSeen &&
     !undo &&
     !activityOpen &&
-    !stepsOpen &&
+    !story && !stepsOpen &&
     !list &&
     !demoOpen;
-  useEffect(() => {
-    if (!widgetEligible || widgetOpened.current) return;
-    widgetOpened.current = true;
-    setWidgetOpen(true);
-    setSettings({ widgetPromptSeen: true });
-  }, [widgetEligible]);
   const sound = useAudioPlayer(require("../../assets/sizzle.wav"));
   const lastFlame = useRef(state);
   useEffect(() => {
@@ -189,7 +174,7 @@ export default function Main() {
   }, [visible, last]);
   useEffect(() => {
     if (visible && state === "blue" && lastFlame.current !== "blue") {
-      void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      if (!reduced) void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(()=>undefined);
       if (book.settings.sound) {
         void sound.seekTo(0).then(() => sound.play());
       }
@@ -218,9 +203,16 @@ export default function Main() {
     pending.length,
     reduced,
   ]);
+  const lastPercent = useRef(pct);
+  useEffect(() => {
+    if (visible && !reduced && pct > lastPercent.current && pct < 100 && state !== "blue") {
+      void Haptics.selectionAsync?.().catch(() => undefined);
+    }
+    lastPercent.current = pct;
+  }, [visible, reduced, pct, state]);
   if (!book.settings.onboarded) return <Redirect href="/onboarding" />;
-  const stageW = width - 2 * space.md,
-    targetHeight = height * size.stageRatio;
+  const stageW = Math.min(width, 600) - 2 * space.md,
+    targetHeight = height * (items.length > 1 ? 0.36 : 0.43);
   // 무대는 남은 높이에 맞추되, 너무 납작해지지 않게 최소 높이를 둔다.
   const stageH =
     viewportHeight && summaryHeight
@@ -230,10 +222,6 @@ export default function Main() {
         )
       : targetHeight;
   const currentFood = current ? foodById(current.foodId) : undefined;
-  const others = pending
-    .filter((i) => i.uid !== current?.uid)
-    .slice(0, 2)
-    .map((i) => foodById(i.foodId));
   const unknownCalories = pending.some(
     (item) => foodById(item.foodId).kcal === null,
   );
@@ -251,6 +239,7 @@ export default function Main() {
     !book.settings.hasEnteredSteps &&
     !healthConnection(!!book.settings.healthEnabled, healthStatus, day)
       .connected;
+  const goal = nextWalk(total, burnedKcal, kg);
   const hint = needsHealth
     ? "오늘 걸음을 직접 입력하거나 설정에서 건강 앱을 연결해요"
     : dateNotice
@@ -264,11 +253,17 @@ export default function Main() {
         : total > 0 && total <= 10 && !unknownCalories
           ? "이건 안 태워도 돼요"
           : total > 0 && pct < 100 && !unknownCalories
-            ? `산책 약 ${walk}분 · 체중 ${kg}kg 기준`
+            ? goal && goal.percent > pct
+              ? `약 ${goal.steps}보 더 걸으면 ${goal.percent}% · ${kg}kg 기준`
+              : `산책 약 ${walk}분 · 체중 ${kg}kg 기준`
             : undefined;
-  const label = `${currentFood?.name ?? "접시"}, ${pct}퍼센트 태우기, ${remaining}`;
+  const serving = current ? portion(current) : undefined;
+  const label = currentFood && serving
+    ? `${currentFood.name} ${serving.percent}퍼센트 소각, 오늘 접시 전체 ${pct}퍼센트, ${remaining}`
+    : remaining;
   return (
     <Page>
+      <View style={{flex:1,width:"100%",maxWidth:600,alignSelf:"center"}}>
       <View style={s.bar}>
         <View style={s.row}>
           <FlameIcon size={22} color={color.accent} />
@@ -327,13 +322,14 @@ export default function Main() {
               <BurnStage
                 key={current?.uid ?? "empty"}
                 food={currentFood}
-                behind={others}
+                duration={reduced ? 0 : 780}
                 progress={current ? progress(current) : 0}
                 state={current && progress(current) >= 1 ? "done" : state}
                 width={stageW}
                 height={stageH}
                 reduced={reduced}
-                initialProgress={startProgress ?? 0}
+                initialProgress={startProgress}
+                serving={serving}
                 entry={
                   entering ??
                   (current && Date.now() - current.addedAt < 1200
@@ -375,7 +371,7 @@ export default function Main() {
             onLayout={({ nativeEvent }) =>
               setSummaryHeight(nativeEvent.layout.height)
             }
-            style={{ gap: space.xs }}
+            style={{ gap: space.xs, padding: 16, backgroundColor: color.surface, borderRadius: 24 }}
           >
             <View style={[s.spread, { gap: space.xs }]}>
               <Text
@@ -384,30 +380,41 @@ export default function Main() {
               >
                 {remaining}
               </Text>
-              <Tag text={pct + "%"} />
+              <Tag complete={pct === 100} text={(items.length > 1 ? "전체 " : "") + pct + "%"} />
             </View>
-            <Gauge percent={pct} duration={reduced || !visible ? 0 : 300} />
-            {total > 0 && !burned.hasBurn && (
-              <Text style={s.small}>아직 태운 칼로리가 없어요</Text>
-            )}
-            {burned.hasBurn && (
-              <View style={{ gap: space.tiny }}>
-                <Text style={[s.head, { color: color.accent }]}>
-                  {plateHeadline(plate) ??
-                    (pct >= 100 ? "오늘 접시 완료!" : "오늘 접시 태우는 중!")}
-                </Text>
-                <Text style={s.small}>
-                  활동량 기준 추정 · {burned.kcalLabel} 태웠어요
-                  {pct < 100 ? ` · 목표 ${burnDisplay(total).kcalLabel}` : ""}
-                </Text>
-                {burned.fatLabel && (
-                  <>
-                    <Text style={s.small}>{burned.fatLabel}</Text>
-                    <Text style={s.small}>{fatEstimateNotice}</Text>
-                  </>
-                )}
-              </View>
-            )}
+            <Gauge percent={pct} duration={reduced || !visible ? 0 : 560} />
+            <View style={s.spread}>
+              <Text style={[s.buttonText,{color:color.accent}]}>
+                {burned.kcalLabel} / {Math.round(total).toLocaleString("ko-KR")} kcal
+              </Text>
+              <Text style={s.muted}>{stepsToday.toLocaleString("ko-KR")}보</Text>
+            </View>
+            {items.length > 1 && <ScrollView horizontal showsHorizontalScrollIndicator={false}
+              contentContainerStyle={{gap:8}}>
+              {items.map(item => {
+                const done = item.burned >= item.kcal;
+                const percent = done ? 100 : portion(item).percent;
+                return <Pressable key={item.uid} accessibilityRole="button" onPress={()=>open(true)}
+                  style={[s.row,{padding:8,minHeight:48,borderRadius:12,backgroundColor:done?"#ECF7ED":color.paper}]}>
+                  <Image accessible={false} source={foodById(item.foodId).icon} resizeMode="contain" style={{width:38,height:38}} />
+                  <View>
+                  <Text style={s.buttonText}>{foodById(item.foodId).name}</Text>
+                  <Text style={[s.small,{color:done ? color.success : color.accent}]}>
+                    {done ? "완료" : percent ? percent+"% 소각" : top?.uid===item.uid ? "소각 중" : "대기"}
+                  </Text>
+                  </View>
+                </Pressable>;
+              })}
+            </ScrollView>}
+            {burned.hasBurn && <Text accessibilityLiveRegion="polite" style={s.small}>
+              {plateHeadline(plate)} · 활동량 기준 추정
+            </Text>}
+            {widgetEligible && <FirstWidget reduced={reduced} />}
+            <Pressable accessibilityRole="button" onPress={()=>setStory(true)}
+              style={[s.spread,{minHeight:44, borderTopWidth:1,borderColor:color.line}]}>
+              <Text style={s.buttonText}>내가 움직인 만큼</Text>
+              <Text style={[s.buttonText,{color:color.accent}]}>7일 · 30일 보기 ›</Text>
+            </Pressable>
             {hint && <Text style={s.muted}>{hint}</Text>}
           </View>
         </ScrollView>
@@ -429,20 +436,20 @@ export default function Main() {
                 },
               ]}
             >
-              오늘 {plate.cards}번째 태우기
+              오늘 {plate.cards}개 완료
               {completedBurn.hasBurn ? ` · 총 ${completedBurn.kcalLabel}` : ""}
             </Text>
             <View style={{ flexShrink: 0 }}>
-              <Button label="영수증" onPress={() => router.push("/receipt")} />
+              <Button primary label="영수증" onPress={() => router.push("/receipt")} />
             </View>
           </View>
         )}
         <View style={s.row}>
           <Button
             wide
-            primary
-            label="＋ 음식 담기"
-            onPress={() => router.push("/add")}
+            primary={!showResult}
+            label={total > 0 ? "걸음 입력" : "＋ 음식 담기"}
+            onPress={() => total > 0 ? setStepsOpen(true) : router.push("/add")}
           />
           {recent.length > 0 && (
             <Button
@@ -455,8 +462,8 @@ export default function Main() {
         <View style={s.row}>
           <Button
             wide
-            label="걸음 입력"
-            onPress={() => setStepsOpen(true)}
+            label={total > 0 ? "＋ 음식 담기" : "걸음 입력"}
+            onPress={() => total > 0 ? router.push("/add") : setStepsOpen(true)}
           />
           <Button
             wide
@@ -470,6 +477,10 @@ export default function Main() {
           />
         </View>
       </View>
+      </View>
+      <Sheet open={story} close={()=>setStory(false)} title="내가 움직인 만큼" reducedMotion={reduced}>
+        {story && <ActivityStory book={book} onPro={()=>{setStory(false);router.push("/paywall");}}/>}
+      </Sheet>
       <Sheet
         reducedMotion={reduced}
         avoidKeyboard
@@ -558,11 +569,7 @@ export default function Main() {
           </>
         )}
       </Sheet>
-      <WidgetGuide
-        reducedMotion={reduced}
-        open={widgetOpen && visible}
-        close={() => setWidgetOpen(false)}
-      />
+
     </Page>
   );
 }

@@ -14,7 +14,7 @@ import { Tag } from "../src/ui/Tag";
 import { fatEstimateNotice } from "../src/legal/notices";
 import { burnDisplay } from "../src/data/burnDisplay";
 import { plateState, plateStateLine } from "../src/data/plateState";
-import { barRatio, weekRows, weekStepsLabel, weekTotals } from "../src/data/weekly";
+import { activityStory, barRatio, weekStepsLabel } from "../src/data/weekly";
 import { foodById } from "../src/data/foods";
 import { useDayLog } from "../src/store/useDayLog";
 import { Button, Page } from "../src/ui/Controls";
@@ -60,8 +60,8 @@ export default function Showcase() {
   const cardWidth = (width - 2 * space.md - 2 * space.xs) / 3;
   // 오늘 접시 상태와 최근 7일 기록을 본문과 같은 계산으로 보여 준다.
   const plate = plateState(book.days[book.date], book.showcase);
-  const week = weekRows(book);
-  const totals = weekTotals(week);
+  const totals = activityStory(book, 7);
+  const week = totals.rows;
   const weekBurn = burnDisplay(totals.burn);
   const counts = new Map<string, number>();
   completed.forEach((c) =>
@@ -91,6 +91,16 @@ export default function Showcase() {
         columnWrapperStyle={{ gap: space.xs }}
         ListHeaderComponent={
           <View style={{ gap: space.sm }}>
+              {completed.length > 0 && <View style={{gap:8}}>
+                <Text style={s.buttonText}>{monthly ? "이번 달" : "전체"} · {counts.size}종을 비웠어요</Text>
+                <View style={{flexDirection:"row",flexWrap:"wrap",gap:8}}>
+                  {[...counts].slice(0,8).map(([id,n])=><View key={id} style={{alignItems:"center",width:64}}>
+                    <Image source={foodById(id).icon} resizeMode="contain" style={{width:48,height:48}}/>
+                    <Text style={s.small} numberOfLines={1}>{foodById(id).name}</Text>
+                    <Text style={s.buttonText}>×{n}</Text>
+                  </View>)}
+                </View>
+              </View>}
             {lifetimeBurn.hasBurn && (
               <Text style={s.head}>누적 태운 열량 {lifetimeBurn.kcalLabel}</Text>
             )}
@@ -167,7 +177,7 @@ export default function Showcase() {
               </View>
               <Text style={s.muted}>
                 태운 열량 {weekBurn.hasBurn ? weekBurn.kcalLabel : "0 kcal"} ·{" "}
-                {weekStepsLabel(totals.steps)} · 완료 {totals.done}개
+                {week.some(r=>book.days[r.date]?.healthArchived) ? "남은 걸음 기록 "+weekStepsLabel(totals.steps) : weekStepsLabel(totals.steps)} · 완료 {totals.done}개
               </Text>
               <Text style={s.small}>
                 {totals.days > 0

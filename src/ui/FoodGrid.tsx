@@ -25,7 +25,7 @@ export function FoodGrid({
       }
       numColumns={3}
       keyExtractor={(f) => f.id}
-      contentContainerStyle={{ padding: space.md, gap: space.sm }}
+      contentContainerStyle={{ paddingHorizontal: space.md, paddingBottom: space.md, gap: space.xs }}
       columnWrapperStyle={{
         justifyContent: "flex-start",
         gap: space.xs,

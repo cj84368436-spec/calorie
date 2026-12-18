@@ -26,6 +26,8 @@ import {
 } from "../src/billing/model";
 import { usePro } from "../src/store/usePro";
 import { Button, Page } from "../src/ui/Controls";
+import { measure } from "../src/qaMetrics";
+import { WidgetPreview } from "../src/ui/WidgetPreview";
 import { Mascot } from "../src/ui/Mascot";
 import { Tag } from "../src/ui/Tag";
 import { color, space, styles as s } from "../src/ui/theme";
@@ -50,11 +52,13 @@ export default function Paywall() {
   const billing = usePro();
   const { product: focus } = useLocalSearchParams<{ product?: string }>();
   const receiptOnly = focus === "receipt";
+  const [preview, setPreview] = useState(false);
   const [notice, setNotice] = useState("");
   const working = billing.busy || billing.status === "loading";
-  const trialPlan = billing.plans.find((plan) => plan.id === "yearly" && plan.trial);
+  const trialPlan = !billing.pro && billing.plans.find(plan => plan.id === "yearly" && plan.trial);
 
   useEffect(() => {
+    measure("offer");
     void initBilling();
   }, []);
 
@@ -63,7 +67,7 @@ export default function Paywall() {
     const plan: Plan | undefined = billing.plans.find(
       (candidate) => candidate.id === id,
     );
-    const owned = billing[entitlementFor(id)];
+    const owned = billing[entitlementFor(id)] || (id === "receipt" && billing.pro);
     const pending = billing.pending.some(
       (pendingId) => entitlementFor(pendingId) === entitlementFor(id),
     );
@@ -72,7 +76,7 @@ export default function Paywall() {
     // 무료 체험은 결제를 할 수 없는 환경에서도 조건으로 보여 준다.
     const trial = !!plan?.trial && id === "yearly" && !owned && !pending;
     const label = owned
-      ? "이용 중"
+      ? id === "receipt" && billing.pro && !billing.receipt ? "Pro에 포함" : "이용 중"
       : pending
         ? "승인 대기 중"
         : !purchasable
@@ -86,7 +90,7 @@ export default function Paywall() {
               : "구독하기";
 
     return (
-      <View key={id} style={local.plan}>
+      <View key={id} style={[local.plan, id === "yearly" && local.annual]}>
         <View style={[s.row, { flexWrap: "wrap" }]}>
           <Text style={s.tag}>{item.title}</Text>
           {trial && <Tag text="7일 무료체험" />}
@@ -94,7 +98,7 @@ export default function Paywall() {
         {plan && <Text style={s.head}>{priceLabel(plan)}</Text>}
         {trial && (
           <Text style={s.muted}>
-            무료 체험이 끝나면 {priceLabel(plan!)}에 자동으로 갱신돼요.
+            {plan?.source === "list" ? "체험 대상인 경우 " : ""}7일 후 {priceLabel(plan!)} 자동 갱신
           </Text>
         )}
         <Pressable
@@ -104,15 +108,20 @@ export default function Paywall() {
           disabled={!available}
           onPress={async () => {
             setNotice("");
-            setNotice(outcomes[await purchasePlan(id)]);
+            measure("checkout");
+            if (trial) measure("trialOfferCheckout");
+            const result = await purchasePlan(id);
+            if (result==="completed") measure("entitled");
+            if (result==="failed" || result==="cancelled") measure(result==="failed" ? "failed" : "cancel");
+            setNotice(outcomes[result]);
           }}
           style={({ pressed }) => [
             s.button,
-            available && s.primary,
+            available && (id === "yearly" || receiptOnly) && s.primary,
             pressed && local.pressed,
           ]}
         >
-          <Text style={[s.buttonText, available && s.white]}>{label}</Text>
+          <Text style={[s.buttonText, available && (id === "yearly" || receiptOnly) && s.white]}>{label}</Text>
         </Pressable>
       </View>
     );
@@ -133,17 +142,20 @@ export default function Paywall() {
         {!receiptOnly && (
           <View style={s.block}>
             <View style={[s.row, { gap: space.sm }]}>
-              <Mascot name="burger" size={60} />
+              <Mascot name="burger" size={80} />
               <View style={{ flex: 1, gap: space.tiny }}>
                 <Text accessibilityRole="header" style={s.head}>
-                  Pro 구독
+                  {billing.pro ? "Pro 이용 중" : "Pro 구독"}
                 </Text>
-                <Text style={s.text}>홈 화면 중형·대형 접시 위젯</Text>
+                <Text style={s.text}>소형은 무료 · 중형과 대형은 Pro</Text>
                 <Text style={s.text}>진열장 전체 기록 (무료는 최근 60개)</Text>
+                <Text style={s.text}>강불 영수증 저장과 공유</Text>
               </View>
             </View>
-            {purchaseCard("monthly")}
+            <Button label={preview ? "미리보기 접기" : "홈 화면 위젯 미리보기"} onPress={()=>{if (!preview) measure("preview"); setPreview(!preview);}} />
+            {preview && <WidgetPreview/>}
             {purchaseCard("yearly")}
+            {purchaseCard("monthly")}
             <Text style={s.muted}>
               구독은 취소하기 전까지 자동으로 갱신돼요. 스토어 계정에서 언제든
               관리할 수 있어요.
@@ -155,8 +167,7 @@ export default function Paywall() {
             추가 영수증 디자인
           </Text>
           <Text style={s.text}>
-            기본 종이 디자인은 횟수 제한 없이 무료로 저장하고 공유할 수 있어요.
-            디자인 팩을 한 번 구매하면 강불 테마로도 저장하고 공유할 수 있어요.
+            종이는 무료예요. 강불 디자인은 Pro에 포함되며, 단건으로 사면 구독 없이 계속 쓸 수 있어요.
           </Text>
           {purchaseCard("receipt")}
         </View>
@@ -168,13 +179,12 @@ export default function Paywall() {
         )}
         {billing.status === "unavailable" && (
           <Text style={s.muted}>
-            지금은 앱 밖 미리보기라 스토어 결제를 쓸 수 없어요. 앱에서 같은
-            가격으로 구매할 수 있어요.
+            지금은 결제할 수 없어요. 표시된 금액은 기준 가격이며 실제 가격은 Google Play에서 확인해 주세요.
           </Text>
         )}
         {trialPlan && !receiptOnly && (
           <Text style={s.small}>
-            무료 체험은 처음 구독하는 분에게 한 번만 열려요.
+            무료 체험 대상 여부는 Google Play에서 확인해 주세요.
           </Text>
         )}
         {billing.status === "error" && (
@@ -251,6 +261,7 @@ export default function Paywall() {
 
 const local = StyleSheet.create({
   content: { paddingVertical: space.md, paddingBottom: space.xl },
+  annual: { backgroundColor: color.paper, borderRadius: 20, padding: 16, borderWidth: 2, borderColor: color.accent, borderTopWidth: 2, borderTopColor: color.accent },
   plan: {
     paddingTop: space.sm,
     borderTopWidth: 1,

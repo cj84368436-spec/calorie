@@ -57,3 +57,21 @@ export function barRatio(value: number, max: number) {
 export function weekStepsLabel(steps: number) {
   return steps.toLocaleString("ko-KR") + "보";
 }
+
+// 접시에서 뺀 음식에 이미 배분한 열량도 실제로 움직인 기록에 포함한다.
+// 보관 기간이 지난 센서 원본은 복원하지 않고 저장된 요약만 사용한다.
+export function activityStory(book: Book, count: 7 | 30) {
+  const rows = weekRows(book, count).map(row => {
+    const day = book.days[row.date];
+    const removed = day?.items.reduce((sum, item) => sum + (item.discarded ? item.burned : 0), 0) ?? 0;
+    return { ...row, burn: day ? Math.round(Math.max(0, day.burnKcal + removed)) : 0 };
+  });
+  const total = weekTotals(rows);
+  return { rows, ...total, movingDays: rows.filter(r => r.burn > 0 || r.steps > 0).length,
+    partialSteps: rows.some(row => book.days[row.date]?.healthArchived) };
+}
+
+export function foodEquivalent(kcal: number, portion: number) {
+  if (portion <= 0 || kcal <= 0) return 0;
+  return Math.floor(kcal * 10 / portion) / 10;
+}

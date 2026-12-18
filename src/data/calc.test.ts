@@ -59,3 +59,12 @@ test("태운 kcal를 체지방 등가 g로 환산하고 마지막에 반올림�
   assert.equal(fatEquivalentGrams(650), 84);
   assert.equal(fatEquivalentGrams(7700), 1000);
 });
+
+import { nextWalk } from "./calc";
+test("짧은 산책 예측은 오늘 기록과 구분하고 마지막 목표를 넘기지 않는다", () => {
+  assert.deepEqual(nextWalk(650,305,65), {steps:500,percent:50});
+  assert.deepEqual(nextWalk(650,649,70), {steps:25,percent:100});
+  assert.equal(nextWalk(0,0,70),null);
+  assert.equal(nextWalk(500,501,70),null);
+  assert.equal(nextWalk(500,100,0),null);
+});

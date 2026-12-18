@@ -1,5 +1,5 @@
 // 음식 이미지와 열량을 그리드의 선택 가능한 카드로 표시한다.
-import { Image, Pressable, Text } from "react-native";
+import { Image, Pressable, Text, View } from "react-native";
 import { foodCalorieLabel, type DisplayFood } from "../data/foods";
 import { color, size, space, styles as s } from "./theme";
 export function FoodCard({
@@ -14,6 +14,9 @@ export function FoodCard({
   onPress: () => void;
 }) {
   const calories = foodCalorieLabel(food);
+  // 밝은 그릇에는 색이 있는 받침을, 굵은 외곽선에는 여백을 더 둔다.
+  const lightDish = food.id === "rose_tteokbokki";
+  const boldOutline = food.id === "bulgogi_burger" || food.id === "chicken_fried";
   return (
     <Pressable
       accessibilityRole="button"
@@ -31,10 +34,7 @@ export function FoodCard({
         height: size.cardH,
         alignItems: "center",
         justifyContent: "center",
-        backgroundColor: pressed ? color.pale : color.surface,
-        borderRadius: size.radius,
-        borderWidth: 1,
-        borderColor: color.line,
+        transform: [{ scale: pressed ? 0.93 : 1 }],
         gap: space.tiny,
       })}
     >
@@ -50,11 +50,18 @@ export function FoodCard({
           ★
         </Text>
       )}
-      <Image
-        source={food.icon}
-        resizeMode="contain"
-        style={{ width: 64, height: 51 }}
-      />
+      <View style={{
+        width: 76, height: 76, borderRadius: 38,
+        backgroundColor: lightDish ? "#FFDBC1" : color.surface,
+        borderBottomWidth: 4, borderColor: lightDish ? "#ECB695" : color.line,
+        alignItems: "center", justifyContent: "center",
+      }}>
+        <Image
+          source={food.icon}
+          resizeMode="contain"
+          style={{ width: boldOutline ? 52 : 58, height: lightDish ? 60 : 54 }}
+        />
+      </View>
       <Text
         numberOfLines={1}
         adjustsFontSizeToFit
@@ -70,13 +77,8 @@ export function FoodCard({
       >
         {food.name}
       </Text>
-      {!!food.unit && (
-        <Text style={s.small} numberOfLines={1} adjustsFontSizeToFit>
-          {food.unit}
-        </Text>
-      )}
       <Text style={s.small} numberOfLines={1} adjustsFontSizeToFit>
-        {calories}
+        {food.unit ? food.unit + " · " : ""}{calories}
       </Text>
     </Pressable>
   );

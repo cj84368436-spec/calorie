@@ -1,4 +1,5 @@
 // 건강 연결, 수동 걸음, 알림과 앱 환경설정을 관리한다.
+import { measure } from "../src/qaMetrics";
 import { useCallback, useRef, useState } from "react";
 import {
   Alert,
@@ -123,7 +124,7 @@ export default function Settings() {
         {!prefs.demo && (
           <>
             <View style={s.block}>
-              <Text style={s.head}>건강 데이터</Text>
+              <Text style={[s.head, { color: color.accent }]}>건강 데이터</Text>
               <Text style={s.muted}>
                 {requestError
                   ? "건강 기록에 연결하지 못했어요."
@@ -328,6 +329,7 @@ export default function Settings() {
           onPress={() => {
             setEraseOpen(false);
             eraseRecords();
+            measure("reset");
             router.replace("/onboarding");
           }}
         />

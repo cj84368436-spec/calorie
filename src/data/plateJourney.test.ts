@@ -17,6 +17,7 @@ const stub = (id: string, value: unknown) =>
   mockModule(require.resolve(id), value);
 stub("react-native", {
   View: "View",
+  Image: "Image",
   Text: "Text",
   ScrollView: "ScrollView",
   Pressable: "Pressable",
@@ -58,8 +59,9 @@ stub("../ui/useStageVisible", {
 stub("../ui/Mascot", { Mascot: "Mascot" });
 stub("../widgets", { publishWidget: async () => {} });
 stub("../notifications/local", { syncNotifications: async () => {} });
+const billingState = { pro: false };
 stub("../billing", {
-  getAccess: () => ({}),
+  getAccess: () => billingState,
   initBilling: async () => {},
   subscribeBilling() {},
 });
@@ -288,3 +290,42 @@ test("담은 음식·뺀 음식·운동은 5초 되돌리기로 되살리고 걸
   await act(undo);
   assert.equal(day().workouts.length, 0);
 });
+
+test("접시 완료 직후와 재진입 때 걸음 입력 버튼은 같은 위치에서 걸음 수정을 연다", async (t) => {
+  store.setSettings({ onboarded: true });
+  await act(() => store.addFood(starterFoods[0], 1));
+  const flow = await screen(t, Home);
+  const order = () => flow.ui.root.findAll(node =>
+    ["걸음 입력","＋ 음식 담기"].includes(node.props.label)
+  ).map(node => node.props.label);
+  assert.deepEqual(order(), ["걸음 입력","＋ 음식 담기"]);
+  await act(() => store.setManualSteps(90000));
+  assert.ok(day().completionUid);
+  assert.deepEqual(order(), ["걸음 입력","＋ 음식 담기"]);
+  const restored = await screen(t, Home);
+  assert.ok(restored.ui.root.findByProps({label:"영수증"}));
+  await restored.press("걸음 입력");
+  await restored.enter("100");
+  await restored.press("걸음 수 저장");
+  assert.equal(day().manualSteps,100);
+  assert.equal(day().completionUid,undefined);
+});
+
+for (const pro of [false, true]) {
+  test(`첫 위젯은 직접 열고 닫으며 구독 중에는 결제를 권하지 않는다 (Pro=${pro})`, async (t) => {
+    const { FirstWidget } = require("../ui/FirstWidget");
+    billingState.pro = pro;
+    t.after(() => { billingState.pro = false; });
+    await act(() => store.addFood(starterFoods[0], 1));
+    await act(() => store.setManualSteps(90000));
+    const flow = await screen(t, () => createElement(FirstWidget, { reduced: true }));
+    const offers = () => flow.ui.root.findAllByProps({ label: "Pro 혜택과 구독료 보기" });
+    assert.equal(offers().length, 0);
+    await act(() => flow.ui.root.findByProps({ children: "내 접시로 위젯 미리보기 ›" }).parent!.props.onPress());
+    assert.equal(offers().length, pro ? 0 : 1);
+    assert.ok(!saved.settings.widgetPromptSeen);
+    await flow.press("접시로 돌아가기");
+    assert.equal(saved.settings.widgetPromptSeen, true);
+    assert.equal(offers().length, 0);
+  });
+}
