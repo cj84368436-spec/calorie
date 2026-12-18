@@ -31,7 +31,6 @@ import { healthConnection } from "../../src/health/connection";
 import { flameState } from "../../src/health/cadence";
 import {
   inject,
-  setSettings,
   repeatPreviousPlate,
   setManualSteps,
   undoEntry,
@@ -41,7 +40,7 @@ import {
 import { usePlate, progress } from "../../src/store/usePlate";
 import { Button, Page, Sheet } from "../../src/ui/Controls";
 import { TodayPlateSheet } from "../../src/ui/TodayPlateSheet";
-import { widgetHelp, WidgetGuide } from "../../src/ui/WidgetGuide";
+import { FirstWidget } from "../../src/ui/FirstWidget";
 import { ManualSteps } from "../../src/ui/ManualSteps";
 import { UndoBar } from "../../src/ui/UndoBar";
 import { Gauge } from "../../src/ui/Gauge";
@@ -80,9 +79,7 @@ export default function Main() {
   const [stepsOpen, setStepsOpen] = useState(false);
   const [activityOpen, setActivityOpen] = useState(false);
   const [demoOpen, setDemoOpen] = useState(false);
-  const [widgetOpen, setWidgetOpen] = useState(false);
   const undo = useUndo();
-  const widgetOpened = useRef(false);
   const [list, open] = useState(false),
     [type, select] = useState<Workout>(),
     [now, setNow] = useState(Date.now);
@@ -142,26 +139,14 @@ export default function Main() {
     day.blueAt,
   );
   const completion = day.completionUid;
-  const [stampShown, setStampShown] = useState<string>();
-  useEffect(() => {
-    setStampShown(undefined);
-    if (!visible || !completion) return;
-    const delay = setTimeout(
-      () => setStampShown(completion),
-      reduced ? 300 : 900,
-    );
-    return () => clearTimeout(delay);
-  }, [completion, visible, reduced]);
-  // 도장 연출 중에도 버튼을 옮기지 않는다. 위젯 안내만 연출 뒤에 띄운다.
   const showResult = !!completion;
   // 본문과 진열장이 같은 계산을 쓰도록 오늘 접시 상태를 한 번만 구한다.
   const plate = plateState(day, book.showcase);
   const completedToday = plate.cards > 0 &&
     book.showcase.some((card) => card.date === day.date && card.at !== null);
   const widgetEligible =
-    !!widgetHelp &&
     visible &&
-    (!completion || stampShown === completion) &&
+    showResult &&
     completedToday &&
     book.settings.onboarded &&
     !book.settings.demo &&
@@ -171,12 +156,6 @@ export default function Main() {
     !story && !stepsOpen &&
     !list &&
     !demoOpen;
-  useEffect(() => {
-    if (!widgetEligible || widgetOpened.current) return;
-    widgetOpened.current = true;
-    setWidgetOpen(true);
-    setSettings({ widgetPromptSeen: true });
-  }, [widgetEligible]);
   const sound = useAudioPlayer(require("../../assets/sizzle.wav"));
   const lastFlame = useRef(state);
   useEffect(() => {
@@ -430,6 +409,7 @@ export default function Main() {
             {burned.hasBurn && <Text accessibilityLiveRegion="polite" style={s.small}>
               {plateHeadline(plate)} · 활동량 기준 추정
             </Text>}
+            {widgetEligible && <FirstWidget reduced={reduced} />}
             <Pressable accessibilityRole="button" onPress={()=>setStory(true)}
               style={[s.spread,{minHeight:44, borderTopWidth:1,borderColor:color.line}]}>
               <Text style={s.buttonText}>내가 움직인 만큼</Text>
@@ -589,11 +569,7 @@ export default function Main() {
           </>
         )}
       </Sheet>
-      <WidgetGuide
-        reducedMotion={reduced}
-        open={widgetOpen && visible}
-        close={() => setWidgetOpen(false)}
-      />
+
     </Page>
   );
 }

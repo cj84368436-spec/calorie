@@ -58,8 +58,9 @@ stub("../ui/useStageVisible", {
 stub("../ui/Mascot", { Mascot: "Mascot" });
 stub("../widgets", { publishWidget: async () => {} });
 stub("../notifications/local", { syncNotifications: async () => {} });
+const billingState = { pro: false };
 stub("../billing", {
-  getAccess: () => ({}),
+  getAccess: () => billingState,
   initBilling: async () => {},
   subscribeBilling() {},
 });

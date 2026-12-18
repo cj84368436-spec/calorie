@@ -55,7 +55,7 @@ export default function Paywall() {
   const [preview, setPreview] = useState(false);
   const [notice, setNotice] = useState("");
   const working = billing.busy || billing.status === "loading";
-  const trialPlan = billing.plans.find((plan) => plan.id === "yearly" && plan.trial);
+  const trialPlan = !billing.pro && billing.plans.find(plan => plan.id === "yearly" && plan.trial);
 
   useEffect(() => {
     measure("offer");
@@ -67,7 +67,7 @@ export default function Paywall() {
     const plan: Plan | undefined = billing.plans.find(
       (candidate) => candidate.id === id,
     );
-    const owned = billing[entitlementFor(id)];
+    const owned = billing[entitlementFor(id)] || (id === "receipt" && billing.pro);
     const pending = billing.pending.some(
       (pendingId) => entitlementFor(pendingId) === entitlementFor(id),
     );
@@ -76,7 +76,7 @@ export default function Paywall() {
     // 무료 체험은 결제를 할 수 없는 환경에서도 조건으로 보여 준다.
     const trial = !!plan?.trial && id === "yearly" && !owned && !pending;
     const label = owned
-      ? "이용 중"
+      ? id === "receipt" && billing.pro && !billing.receipt ? "Pro에 포함" : "이용 중"
       : pending
         ? "승인 대기 중"
         : !purchasable
@@ -98,7 +98,7 @@ export default function Paywall() {
         {plan && <Text style={s.head}>{priceLabel(plan)}</Text>}
         {trial && (
           <Text style={s.muted}>
-            7일 후 {priceLabel(plan!)} 자동 갱신
+            {plan?.source === "list" ? "체험 대상인 경우 " : ""}7일 후 {priceLabel(plan!)} 자동 갱신
           </Text>
         )}
         <Pressable
@@ -145,10 +145,11 @@ export default function Paywall() {
               <Mascot name="burger" size={80} />
               <View style={{ flex: 1, gap: space.tiny }}>
                 <Text accessibilityRole="header" style={s.head}>
-                  Pro 구독
+                  {billing.pro ? "Pro 이용 중" : "Pro 구독"}
                 </Text>
-                <Text style={s.text}>홈 화면 중형·대형 접시 위젯</Text>
+                <Text style={s.text}>소형은 무료 · 중형과 대형은 Pro</Text>
                 <Text style={s.text}>진열장 전체 기록 (무료는 최근 60개)</Text>
+                <Text style={s.text}>강불 영수증 저장과 공유</Text>
               </View>
             </View>
             <Button label={preview ? "미리보기 접기" : "홈 화면 위젯 미리보기"} onPress={()=>{if (!preview) measure("preview"); setPreview(!preview);}} />
@@ -178,13 +179,12 @@ export default function Paywall() {
         )}
         {billing.status === "unavailable" && (
           <Text style={s.muted}>
-            지금은 앱 밖 미리보기라 스토어 결제를 쓸 수 없어요. 앱에서 같은
-            가격으로 구매할 수 있어요.
+            지금은 결제할 수 없어요. 표시된 금액은 기준 가격이며 실제 가격은 Google Play에서 확인해 주세요.
           </Text>
         )}
         {trialPlan && !receiptOnly && (
           <Text style={s.small}>
-            무료 체험은 처음 구독하는 분에게 한 번만 열려요.
+            무료 체험 대상 여부는 Google Play에서 확인해 주세요.
           </Text>
         )}
         {billing.status === "error" && (
